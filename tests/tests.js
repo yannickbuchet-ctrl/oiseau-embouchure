@@ -37,9 +37,9 @@ test('mélodies lisibles, en mesures complètes', () => {
   for (const m of MELODIES) {
     const { notes, duree } = Regles.lire(m.notes);
     assert(notes.length > 10);
-    assert.equal(duree % m.temps, 0, `${m.id} : ${duree} temps`);
+    assert(duree > 16);
     for (const mesure of m.notes.trim().split(/\s{2,}/))
-      assert.equal(Regles.lire(mesure).duree, m.temps, `${m.id} : mesure « ${mesure} »`);
+      assert.equal(Regles.lire(mesure.replace(/\(?v\)?/g, '')).duree, m.temps, `${m.id} : mesure « ${mesure} »`);
     const { bas, haut } = Regles.etendue(notes);
     console.log(`      ${m.titre} : ${notes.length} notes, ${haut - bas} demi-tons`);
   }
@@ -65,8 +65,36 @@ test('collisions : juste = tout passe, faux ou muet = rien ne passe', () => {
     assert.equal(partie(m, (x) => x.midi, false), 0);
   }
 });
-test('transposition autour de la note confortable, et étoiles', () => {
-  assert.equal(Regles.transposer(Regles.lire('do sol').notes, 60), 57);
+test('trompette en si♭ : on lit do quand on entend si♭', () => {
+  assert.equal(Regles.nommer(58, 'sib'), 'do');
+  assert.equal(Regles.nommer(58, 'do'), 'si♭');
+  const gamme = (d, i) => [0, 2, 4, 5, 7, 9, 11].map((x) => Regles.nommer(d + x, i, d)).join(' ');
+  assert.equal(gamme(58, 'sib'), 'do ré mi fa sol la si');
+  assert.equal(gamme(60, 'sib'), 'ré mi fa♯ sol la si do♯');
+  assert.equal(gamme(56, 'sib'), 'si♭ do ré mi♭ fa sol la');
+  assert.equal(gamme(63, 'sib'), 'fa sol la si♭ do ré mi');
+});
+test('la mélodie reste à 3 demi-tons au plus de la note confortable', () => {
+  assert.equal(Regles.transposer(Regles.lire(MELODIES[1].notes).notes, 59.75, 'sib'), 58);   // le prof : do écrit
+  for (const m of MELODIES) for (const i of ['sib', 'do']) for (let c = 45; c < 75; c += 0.25) {
+    const { notes } = Regles.lire(m.notes), { bas, haut } = Regles.etendue(notes);
+    assert(Math.abs(Regles.transposer(notes, c, i) + (bas + haut) / 2 - c) <= 3);
+  }
+});
+test('de quoi respirer : assez long, assez souvent', () => {
+  for (const m of MELODIES) for (const [cle, n] of Object.entries(Regles.NIVEAUX)) {
+    const l = Regles.lire(m.notes, n), bpm = m.bpm * n.vitesse, o = Regles.obstacles(l.notes, 60, bpm, n);
+    let reprise = 0, pire = 0, courte = 9;
+    for (const r of l.respirations) {
+      const a = o.findLast((x) => x.debut < r * 60 / bpm), b = o.find((x) => x.debut > r * 60 / bpm);
+      courte = Math.min(courte, b.debut - a.fin); pire = Math.max(pire, a.fin - reprise); reprise = b.debut;
+    }
+    pire = Math.max(pire, o.at(-1).fin - reprise);
+    console.log(`      ${m.id} ${cle} : pause d'au moins ${courte.toFixed(1)} s, souffle de ${pire.toFixed(1)} s au plus`);
+    assert(courte >= 0.85, `${m.id} ${cle} : pause de ${courte.toFixed(2)} s`);
+  }
+});
+test('étoiles', () => {
   assert.deepEqual([1, .9, .7, .2].map((p) => Regles.etoiles(p * 100, 100)), [3, 2, 1, 0]);
 });
 console.log(`\n${reussis} tests réussis`);

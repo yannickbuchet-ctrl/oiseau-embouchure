@@ -2,13 +2,14 @@
 (function (racine) {
   'use strict';
 
-  const VERSION = '0.1 (test), 22/12/2026';
+  const VERSION = '0.2 (test), 22/12/2026';
   const SOUCIS = [
-    ["L'oiseau ne réagit pas", "Vérifie que le navigateur a le droit d'utiliser le micro, puis rapproche l'embouchure. Dans les réglages, mets « Micro moins sensible » tout à gauche."],
-    ["L'oiseau bouge alors que personne ne joue", 'Il y a sans doute du bruit autour. Dans les réglages, augmente « Micro moins sensible ».'],
-    ["Je joue en rythme, mais l'oiseau arrive trop tard", 'Dans les réglages, augmente « Retard des obstacles ». Évite les écouteurs Bluetooth : ils ajoutent du retard.'],
+    ["La trompette ne réagit pas", "Vérifie que le navigateur a le droit d'utiliser le micro, puis rapproche l'embouchure. Dans les réglages, mets « Micro moins sensible » tout à gauche."],
+    ["La trompette bouge alors que personne ne joue", 'Il y a sans doute du bruit autour. Dans les réglages, augmente « Micro moins sensible ».'],
+    ["Je joue en rythme, mais la trompette arrive trop tard", 'Dans les réglages, augmente « Retard des obstacles ». Évite les écouteurs Bluetooth : ils ajoutent du retard.'],
     ["C'est trop aigu ou trop grave pour moi", 'Dans les réglages, choisis « Changer ma note de départ » et tiens un son plus confortable.'],
-    ["L'oiseau saute brusquement très haut ou très bas", 'Ça se corrige dans le jeu, pas de ton côté. Précise dans ton avis si ton son était plutôt grave ou aigu.'],
+    ["La trompette saute brusquement très haut ou très bas", 'Ça se corrige dans le jeu, pas de ton côté. Précise dans ton avis si ton son était plutôt grave ou aigu.'],
+    ["Je n'ai pas le temps de respirer", 'Les pauses « respire » sont plus longues en Facile et en Normal qu\'en Expert. Dis-nous dans ton avis à quel endroit de la mélodie tu manques d\'air.'],
     ['Les passages sont trop étroits', 'Essaie en Facile. Si tu y es déjà, dis-le dans ton avis.'],
     ['Les passages sont trop larges, trop facile', 'Essaie en Normal, puis en Expert.'],
     ["L'image est saccadée ou mal affichée", 'Ferme les autres applications et essaie de tourner le téléphone. Une capture d\'écran nous aidera.'],
@@ -36,7 +37,7 @@
 
   function composer() {
     $('message').textContent = [
-      `Retour de test — L'oiseau à l'embouchure ${VERSION}`,
+      `Retour de test — La trompette volante ${VERSION}`,
       '',
       `Joué avec : ${$('source').value}`,
       `Remarqué : ${coches.size ? [...coches].map((s) => `\n- ${s}`).join('') : 'aucun souci coché'}`,

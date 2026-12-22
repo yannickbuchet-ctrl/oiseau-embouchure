@@ -14,9 +14,10 @@
 
   // ---------------------------------------------------------------- Mémoire
   const CLE = 'oiseau-embouchure';
-  const memoire = { confortable: null, niveau: 'facile', casque: false, seuil: 0.006, retard: 110, records: {} };
+  const memoire = { confortable: null, niveau: 'facile', casque: false, seuil: 0.006, retard: 110, instrument: 'sib', records: {} };
   try { Object.assign(memoire, JSON.parse(localStorage.getItem(CLE)) || {}); } catch { /* navigation privée */ }
   if (!NIVEAUX[memoire.niveau]) memoire.niveau = 'facile';
+  if (!Regles.INSTRUMENTS[memoire.instrument]) memoire.instrument = 'sib';
   function memoriser() { try { localStorage.setItem(CLE, JSON.stringify(memoire)); } catch { /* idem */ } }
 
   // ---------------------------------------------------------------- Son
@@ -196,9 +197,11 @@
     $('casque').checked = memoire.casque;
     $('seuil').value = memoire.seuil;
     $('retard').value = memoire.retard;
+    $('instrument').value = memoire.instrument;
     $('valeur-retard').textContent = `${memoire.retard} ms`;
   }
   $('casque').onchange = (e) => { memoire.casque = e.target.checked; memoriser(); };
+  $('instrument').onchange = (e) => { memoire.instrument = e.target.value; memoriser(); };
   $('seuil').oninput = (e) => { memoire.seuil = Number(e.target.value); memoriser(); };
   $('retard').oninput = (e) => {
     memoire.retard = Number(e.target.value); $('valeur-retard').textContent = `${memoire.retard} ms`; memoriser();
@@ -206,9 +209,9 @@
 
   function preparer(m) {
     const niveau = NIVEAUX[memoire.niveau];
-    const { notes, duree } = Regles.lire(m.notes);
-    const midiDo = Regles.transposer(notes, memoire.confortable ?? 62);
-    return { m, niveau, notes, duree, midiDo, bpm: m.bpm * niveau.vitesse };
+    const lecture = Regles.lire(m.notes, niveau);
+    const midiDo = Regles.transposer(lecture.notes, memoire.confortable ?? 62, memoire.instrument);
+    return { m, niveau, notes: lecture.notes, respirations: lecture.respirations, battements: lecture.temps, duree: lecture.duree, midiDo, bpm: m.bpm * niveau.vitesse };
   }
 
   let ecouteEnCours = null;
@@ -232,11 +235,13 @@
     const depart = audio.currentTime + 0.3 + m.temps * temps;   // après une mesure de décompte
     // Première note donnée pendant le décompte, pour que l'élève sache d'où partir.
     noteGuide(audio.currentTime + 0.3, temps * 2, p.midiDo + p.notes[0].demiTons);
-    for (let i = -m.temps; i < p.duree; i++) tic(depart + i * temps, ((i % m.temps) + m.temps) % m.temps === 0);
+    for (let i = -m.temps; i < 0; i++) tic(depart + i * temps, i === -m.temps);
+    // Rien pendant les respirations : le tic reprend avec la phrase suivante, sur le bon temps.
+    for (const b of p.battements) tic(depart + b.debut * temps, b.rang % m.temps === 0);
     if (memoire.casque) for (const n of p.notes) noteGuide(depart + n.debut * temps, n.duree * temps, p.midiDo + n.demiTons);
 
     partie = {
-      ...p, temps, depart, obstacles: Regles.obstacles(p.notes, p.midiDo, p.bpm, p.niveau),
+      ...p, temps, depart, obstacles: Regles.obstacles(p.notes, p.midiDo, p.bpm, p.niveau, memoire.instrument),
       bas: p.midiDo + bas - 5, haut: p.midiDo + haut + 5,
       vies: p.niveau.vies, passes: 0, choc: 0, dernier: null,
       midi: p.midiDo + p.notes[0].demiTons, pente: 0, sonne: false,
@@ -279,7 +284,7 @@
   function etatPourRetour() {
     const ms = (s) => (s ? `${Math.round(s * 1000)} ms` : 'inconnu');
     return {
-      reglages: `${NIVEAUX[memoire.niveau].nom}, retard ${memoire.retard} ms, seuil micro ${memoire.seuil}, casque ${memoire.casque ? 'oui' : 'non'}`,
+      reglages: `${NIVEAUX[memoire.niveau].nom}, retard ${memoire.retard} ms, seuil micro ${memoire.seuil}, casque ${memoire.casque ? 'oui' : 'non'}, notes ${memoire.instrument === 'sib' ? 'en si♭' : 'réelles'}`,
       depart: memoire.confortable === null ? 'pas réglée' : `${Math.round(Hauteur.versFreq(memoire.confortable))} Hz`,
       son: audio ? `${audio.sampleRate} Hz, sortie ${ms(audio.outputLatency || audio.baseLatency)}` : 'pas démarré',
       partie: partie ? `${partie.m.titre}, ${partie.passes} / ${partie.obstacles.length} passés, ${sauts} saut(s) d'octave` : 'aucune',
@@ -291,7 +296,7 @@
     if (analyseur && audio.state === 'suspended') texte = 'Le micro attend\u00a0: la partie est en pause.';
     else if (analyseur) {
       const midi = ecouterMicro();
-      texte = midi === null ? 'Micro\u00a0: aucune note entendue. Joue un son pour vérifier.' : `Micro\u00a0: j'entends une note à ${Math.round(Hauteur.versFreq(midi))} Hz.`;
+      texte = midi === null ? 'Micro\u00a0: aucune note entendue. Joue un son pour vérifier.' : `Micro\u00a0: j'entends «\u00a0${Regles.nommer(midi, memoire.instrument)}\u00a0» (${Math.round(Hauteur.versFreq(midi))} Hz).`;
     }
     if ($('ecoute').textContent !== texte) $('ecoute').textContent = texte;
   }
@@ -336,7 +341,7 @@
   const borner = (v, a, b) => Math.min(b, Math.max(a, v));
 
   function avancer(t, dt) {
-    const p = partie;
+    const p = partie, retard = modeDoigt ? 0 : memoire.retard / 1000;
     let cible = null;
     if (modeDoigt) {
       if (doigtY !== null) cible = depuisY(doigtY);
@@ -344,20 +349,23 @@
       else if (touches.has('ArrowDown')) cible = p.midi - 1.5;
       else if (touches.has('ArrowRight')) cible = p.midi;
     // Pendant le décompte, le haut-parleur donne la première note : on n'écoute pas encore.
-    } else if (t > -p.temps) cible = ecouterMicro();
+    } else if (t > -p.temps) {
+      cible = ecouterMicro();
+      // Une inspiration peut siffler dans l'aigu : ce qui est très loin de la mélodie n'est pas une note.
+      if (cible !== null && (cible > p.haut + 7 || cible < p.bas - 7)) cible = null;
+    }
 
     const avant = p.midi;
     if (cible !== null) {
       derniereNote = t;
       p.midi += (borner(cible, p.bas - 1, p.haut + 1) - p.midi) * (1 - Math.exp(-dt / 0.035));
-    } else if (t > 0 && t - derniereNote > 0.25) {
-      p.midi = Math.max(p.bas, p.midi - 9 * dt);   // plus de souffle : l'oiseau redescend
+    } else if (t - derniereNote > 0.3 && p.obstacles.some((o) => o.etat === 'attente' && t - retard >= o.debut && t - retard <= o.fin)) {
+      p.midi = Math.max(p.bas, p.midi - 5 * dt);   // la trompette ne descend qu'au passage d'une note ; entre deux, elle plane
     }
     p.sonne = cible !== null;
     p.pente += ((-(p.midi - avant) / Math.max(dt, 0.001)) * 0.03 - p.pente) * Math.min(1, dt * 10);
     p.choc = Math.max(0, p.choc - dt * 2.5);
 
-    const retard = modeDoigt ? 0 : memoire.retard / 1000;
     for (const o of p.obstacles) {
       const sort = Regles.juger(o, t - retard, dt, p.midi, t - derniereNote < 0.12);
       if (sort === 'passe') p.passes++;
@@ -373,15 +381,22 @@
   function dessinerPartie(t) {
     const p = partie;
     const parSeconde = Math.max(95, Math.min(largeur * 0.2, 190)) / p.temps;
-    const xOiseau = Math.max(70, largeur * 0.22);
+    const xTrompette = Math.max(70, largeur * 0.22);
     const tVu = t - (modeDoigt ? 0 : memoire.retard / 1000);
     Dessin.decor(ctx, largeur, hauteur, t * parSeconde);
     for (const o of p.obstacles) {
-      const x = xOiseau + (o.debut - tVu) * parSeconde, l = (o.fin - o.debut) * parSeconde;
+      const x = xTrompette + (o.debut - tVu) * parSeconde, l = (o.fin - o.debut) * parSeconde;
       if (x > largeur || x + l < 0) continue;
       Dessin.obstacle(ctx, x, l, versY(o.midi + o.ouverture), versY(o.midi - o.ouverture), hauteur, o);
     }
-    Dessin.oiseau(ctx, xOiseau, versY(p.midi), 17, { pente: p.pente, sonne: p.sonne, choc: p.choc, t });
+    let inspire = false;
+    for (const debut of p.respirations) {
+      const avant = p.obstacles.findLast((o) => o.debut < debut * p.temps), apres = p.obstacles.find((o) => o.debut > debut * p.temps);
+      if (tVu > avant.fin && tVu < apres.debut) inspire = !p.sonne;
+      const x0 = xTrompette + (avant.fin - tVu) * parSeconde, x1 = xTrompette + (apres.debut - tVu) * parSeconde;
+      if (x1 > 0 && x0 < largeur) Dessin.respiration(ctx, x0, x1, (versY(avant.midi) + versY(apres.midi)) / 2);
+    }
+    Dessin.trompette(ctx, xTrompette, versY(p.midi), 19, { pente: p.pente, sonne: p.sonne, choc: p.choc, t, inspire });
     if (t < 0) Dessin.annonce(ctx, largeur, hauteur, String(borner(Math.ceil(-t / p.temps), 1, p.m.temps)));
   }
 
@@ -404,7 +419,7 @@
       let midi = null;
       if (ecran === 'aide' && Math.floor(s * 5) !== Math.floor((s - dtImage) * 5)) montrerEcoute();
       if (ecran === 'reglage') { midi = ecouterMicro(); suivreReglage(midi, dtImage); }
-      Dessin.oiseau(ctx, largeur * 0.5, Math.max(40, hauteur * 0.09) + Math.sin(s * 2) * 8, 20, { pente: 0, sonne: midi !== null, choc: 0, t: s });
+      Dessin.trompette(ctx, largeur * 0.5, Math.max(40, hauteur * 0.09) + Math.sin(s * 2) * 8, 20, { pente: 0, sonne: midi !== null, choc: 0, t: s });
     }
   }
   requestAnimationFrame(image);

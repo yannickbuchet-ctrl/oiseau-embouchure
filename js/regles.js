@@ -4,29 +4,41 @@
 
   const DEGRES = { do: 0, 'ré': 2, mi: 4, fa: 5, sol: 7, la: 9, si: 11 };
 
+  // souffle : temps ajoutés à chaque respiration ; un trompettiste met 0,6 à 1 s à reprendre son souffle
   // ouverture : demi-hauteur du passage, en demi-tons ; vies : 0 = on va toujours au bout
   const NIVEAUX = {
-    facile: { nom: 'Facile', ouverture: 2.6, vitesse: 0.8, vies: 0 },
-    normal: { nom: 'Normal', ouverture: 1.8, vitesse: 1, vies: 5 },
-    expert: { nom: 'Expert', ouverture: 1.1, vitesse: 1.1, vies: 3 },
+    facile: { nom: 'Facile', ouverture: 2.6, vitesse: 0.8, souffle: 2, vies: 0 },
+    normal: { nom: 'Normal', ouverture: 1.8, vitesse: 1, souffle: 2, vies: 5 },
+    expert: { nom: 'Expert', ouverture: 1.1, vitesse: 1.1, souffle: 1, enchaine: true, vies: 3 },
   };
 
-  /** Texte d'une mélodie → [{ nom, demiTons (0 = do), debut, duree }], en temps, silences exclus. */
-  function lire(texte) {
-    let debut = 0;
-    const notes = [];
+  /**
+   * Texte d'une mélodie → { notes: [{ demiTons (0 = do), debut, duree }], respirations: [début], temps, duree },
+   * en temps. Les respirations « v » durent niveau.souffle temps ; en Expert, celles notées « (v) » sont ignorées.
+   */
+  function lire(texte, niveau = NIVEAUX.facile) {
+    let debut = 0, mesure = 0;
+    const notes = [], respirations = [], temps = [];
     for (const mot of texte.trim().split(/\s+/)) {
+      if (mot === 'v' || mot === '(v)') {
+        if (mot === '(v)' && niveau.enchaine) continue;
+        respirations.push(debut);
+        debut += niveau.souffle;
+        continue;
+      }
       const m = /^(-|do|ré|mi|fa|sol|la|si)(b|#)?([,']*)(?::([\d.]+))?$/.exec(mot);
       if (!m) throw new Error(`Note illisible : « ${mot} »`);
       const duree = m[4] ? Number(m[4]) : 1;
       if (m[1] !== '-') {
         let demiTons = DEGRES[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
         for (const signe of m[3]) demiTons += signe === "'" ? 12 : -12;
-        notes.push({ nom: m[1] + (m[2] === '#' ? '♯' : m[2] === 'b' ? '♭' : ''), demiTons, debut, duree });
+        notes.push({ demiTons, debut, duree });
       }
+      for (let k = Math.ceil(mesure); k < mesure + duree; k++) temps.push({ debut: debut + k - mesure, rang: k });
       debut += duree;
+      mesure += duree;
     }
-    return { notes, duree: debut };
+    return { notes, respirations, temps, duree: debut };
   }
 
   function etendue(notes) {
@@ -34,27 +46,49 @@
     return { bas: Math.min(...v), haut: Math.max(...v) };
   }
 
-  /** Note MIDI du « do » de la mélodie, pour la centrer sur la note confortable de l'élève. */
-  function transposer(notes, confortable) {
+  // Une trompette en si bémol lit « do » quand on entend si bémol : la note écrite est 2 demi-tons au-dessus du son.
+  const INSTRUMENTS = { sib: { nom: 'Trompette en si♭', ecart: 2 }, do: { nom: 'Notes réelles, comme au piano', ecart: 0 } };
+  // Tonalités écrites admises (do, ré, fa, sol, si♭) et leur nombre d'altérations : moins il y en a, mieux c'est.
+  const ALTERATIONS = { 0: 0, 2: 2, 5: 1, 7: 1, 10: 2 };
+  const DIESES = ['do', 'do♯', 'ré', 'ré♯', 'mi', 'fa', 'fa♯', 'sol', 'sol♯', 'la', 'la♯', 'si'];
+  const BEMOLS = ['do', 'ré♭', 'ré', 'mi♭', 'mi', 'fa', 'sol♭', 'sol', 'la♭', 'la', 'si♭', 'si'];
+  const reste = (n) => ((n % 12) + 12) % 12;
+
+  /** Nom de la note que lit le musicien quand on entend midi. midiDo : premier degré de la gamme, si on la connaît. */
+  function nommer(midi, instrument, midiDo) {
+    const { ecart } = INSTRUMENTS[instrument];
+    const dieses = midiDo !== undefined && [2, 7].includes(reste(midiDo + ecart));
+    return (dieses ? DIESES : BEMOLS)[reste(Math.round(midi) + ecart)];
+  }
+
+  /** Note MIDI du « do » de la mélodie : au plus près de la note confortable, dans une tonalité facile à lire. */
+  function transposer(notes, confortable, instrument) {
     const { bas, haut } = etendue(notes);
-    return Math.round(confortable - (bas + haut) / 2);
+    const ideal = confortable - (bas + haut) / 2;
+    let choix = null, cout = Infinity;
+    for (let d = Math.floor(ideal) - 4; d <= ideal + 5; d++) {
+      // Une altération de moins vaut bien un décalage d'un peu plus d'un demi-ton.
+      const c = Math.abs(d - ideal) + 1.2 * ALTERATIONS[reste(d + INSTRUMENTS[instrument].ecart)];
+      if (c < cout) { cout = c; choix = d; }
+    }
+    return choix;
   }
 
   /** Un obstacle par note, en secondes. Il s'arrête avant la note suivante : le temps de bouger ou de respirer. */
-  function obstacles(notes, midiDo, bpm, niveau) {
+  function obstacles(notes, midiDo, bpm, niveau, instrument = 'sib') {
     const temps = 60 / bpm;
     return notes.map((n) => {
       const largeur = Math.min(n.duree * 0.5, 1.5) * temps;
       const debut = n.debut * temps + Math.min(0.12 * n.duree, 0.12) * temps;
       return {
-        nom: n.nom, midi: midiDo + n.demiTons, debut, fin: debut + largeur,
+        nom: nommer(midiDo + n.demiTons, instrument, midiDo), midi: midiDo + n.demiTons, debut, fin: debut + largeur,
         ouverture: niveau.ouverture, dehors: 0, sonne: 0, etat: 'attente',
       };
     });
   }
 
   /**
-   * Fait vivre un obstacle pendant dt secondes. midi : hauteur de l'oiseau ; sonne : l'élève joue.
+   * Fait vivre un obstacle pendant dt secondes. midi : hauteur de la trompette ; sonne : l'élève joue.
    * Renvoie 'passe' ou 'touche' au moment où le sort de l'obstacle est décidé, sinon null.
    */
   function juger(o, t, dt, midi, sonne) {
@@ -76,7 +110,7 @@
     return part >= 0.95 ? 3 : part >= 0.8 ? 2 : part >= 0.6 ? 1 : 0;
   }
 
-  const Regles = { NIVEAUX, lire, etendue, transposer, obstacles, juger, etoiles };
+  const Regles = { NIVEAUX, INSTRUMENTS, nommer, lire, etendue, transposer, obstacles, juger, etoiles };
   if (typeof module !== 'undefined') module.exports = Regles;
   else racine.Regles = Regles;
 })(this);

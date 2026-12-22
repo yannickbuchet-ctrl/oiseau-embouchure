@@ -1,9 +1,10 @@
-# L'oiseau à l'embouchure
+# La trompette volante
 
 Jeu musical pour les élèves de trompette, sur le principe de Flappy Bird. L'élève joue **avec l'embouchure seule** :
-plus le son est aigu, plus l'oiseau monte. Il passe entre des pistons placés au rythme d'une mélodie connue.
+plus le son est aigu, plus la trompette monte. Elle passe entre des
+pistons et des pavillons placés au rythme d'une mélodie connue.
 
-**Version de test** (0.1, décembre 2026) : <https://yannickbuchet-ctrl.github.io/oiseau-embouchure/>
+**Version de test** (0.2, décembre 2026) : <https://yannickbuchet-ctrl.github.io/oiseau-embouchure/>
 
 ## Vous testez le jeu ?
 
@@ -22,11 +23,18 @@ conseils selon le souci rencontré et prépare un message à envoyer à la perso
 3. Une mesure de décompte donne le tempo et la première note.
 4. Il obtient de 0 à 3 étoiles : 60 %, 80 % ou 95 % d'obstacles passés.
 
-| Difficulté | Passage | Vitesse | Vies |
-|---|---|---|---|
-| Facile | ± 2,6 demi-tons | 80 % | la mélodie va jusqu'au bout |
-| Normal | ± 1,8 demi-ton | 100 % | 5 |
-| Expert | ± 1,1 demi-ton | 110 % | 3 |
+| Difficulté | Passage | Vitesse | Pause pour respirer | Vies |
+|---|---|---|---|---|
+| Facile | ± 2,6 demi-tons | 80 % | 2 temps | la mélodie va jusqu'au bout |
+| Normal | ± 1,8 demi-ton | 100 % | 2 temps | 5 |
+| Expert | ± 1,1 demi-ton | 110 % | 1 temps, moins souvent | 3 |
+
+Une pause « respire » suit chaque phrase, soit toutes les deux mesures environ. Entre deux obstacles, la trompette plane
+sans tomber.
+
+Les notes sont nommées pour une **trompette en si♭** : l'élève lit « do » quand on entend si♭. Un réglage affiche les notes
+réelles. La mélodie est placée dans une tonalité facile à lire, en do
+de préférence.
 
 Pendant la partie, seul un tic marque les temps : une mélodie sortant du haut-parleur serait reprise par le micro.
 Avec un casque, elle peut être jouée (dans les réglages). Traverser un passage en silence ne compte pas.
@@ -41,8 +49,8 @@ Ni bibliothèque, ni étape de construction. Pas de modules ni de `fetch` : le j
 - `js/hauteur.js` : reconnaissance de la hauteur (méthode de McLeod)
 - `js/melodies.js` : les mélodies ; la notation est expliquée en tête du fichier
 - `js/regles.js` : transposition, obstacles, collisions, étoiles
-- `js/dessin.js` : le décor, les pistons et l'oiseau
-- `js/retour.js` : aide et message des testeurs ; **y mettre à jour `VERSION` à chaque publication**
+- `js/dessin.js` : le décor, les obstacles et la trompette
+- `js/retour.js` : aide et message des testeurs ; **y mettre à jour `VERSION` à chaque publication**, ainsi que les `?v=` d'`index.html`
 - `js/jeu.js` : écrans, micro, sons et animation
 - `tests/tests.js` : `node tests/tests.js`
 
