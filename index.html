@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#8fd0dc">
+<title>L'oiseau à l'embouchure</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='14' cy='17' r='11' fill='%23e8503f'/><path d='M22 13l9-5v18l-9-5z' fill='%23f2b134'/><circle cx='17' cy='13' r='3' fill='white'/><circle cx='18' cy='13' r='1.4' fill='%23102a33'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="scene" aria-label="Le ciel, l'oiseau et les pistons à éviter"></canvas>
+
+<div id="bandeau" hidden>
+  <button id="pause" class="rond" aria-label="Pause">❚❚</button>
+  <span id="titre-partie"></span>
+  <span id="vies"></span>
+  <span id="compte"></span>
+</div>
+
+<main>
+  <section id="accueil" class="ecran">
+    <p class="essai">Version de test</p>
+    <h1>L'oiseau à l'embouchure</h1>
+    <p>Fais vibrer tes lèvres dans l'embouchure. Plus le son est aigu, plus l'oiseau monte. Passe entre les pistons au rythme de la mélodie !</p>
+    <button id="avec-micro" class="principal">Jouer à l'embouchure</button>
+    <button id="au-doigt">Essayer au doigt, sans micro</button>
+    <p class="petit">Le son du micro reste dans ton appareil : rien n'est enregistré ni envoyé.</p>
+    <p id="erreur" role="alert" hidden></p>
+    <button class="vers-aide">Aide et retour de test</button>
+  </section>
+
+  <section id="reglage" class="ecran" hidden>
+    <h2>Trouve ta note</h2>
+    <p id="consigne">Joue un son facile, ni grave ni aigu, et tiens-le.</p>
+    <div class="jauge"><div id="tenue"></div></div>
+    <p class="petit">La mélodie sera placée autour de cette note.</p>
+    <button id="passer-reglage" hidden>Garder ma note d'avant</button>
+  </section>
+
+  <section id="choix" class="ecran" hidden>
+    <h2>Choisis une mélodie</h2>
+    <div id="niveaux" role="group" aria-label="Difficulté"></div>
+    <p id="aide-niveau" class="petit"></p>
+    <ul id="liste"></ul>
+    <details>
+      <summary>Réglages</summary>
+      <label><input type="checkbox" id="casque"> J'ai un casque : jouer la mélodie pendant la partie</label>
+      <label>Micro moins sensible <input type="range" id="seuil" min="0.002" max="0.05" step="0.001"></label>
+      <label>Retard des obstacles : <output id="valeur-retard"></output> <input type="range" id="retard" min="0" max="350" step="10"></label>
+      <p class="petit">Augmente le retard si tu joues en rythme mais que l'oiseau arrive trop tard.</p>
+      <button id="refaire-reglage">Changer ma note de départ</button>
+    </details>
+    <button class="vers-aide">Un souci ? Aide et retour de test</button>
+    <button id="retour-accueil">Retour</button>
+  </section>
+
+  <section id="en-pause" class="ecran" hidden>
+    <h2>Pause</h2>
+    <button id="reprendre" class="principal">Reprendre</button>
+    <button id="recommencer">Recommencer</button>
+    <button id="quitter">Changer de mélodie</button>
+    <button class="vers-aide">Un souci ? Aide et retour de test</button>
+  </section>
+
+  <section id="resultat" class="ecran" hidden>
+    <h2 id="titre-resultat"></h2>
+    <p id="etoiles"></p>
+    <p id="detail-resultat"></p>
+    <button id="rejouer" class="principal">Rejouer</button>
+    <button id="autre">Changer de mélodie</button>
+    <button class="vers-aide">Donner mon avis</button>
+  </section>
+
+  <section id="aide" class="ecran" hidden>
+    <p class="essai">Version de test</p>
+    <h2>Aide et retour</h2>
+    <p>Merci de tester le jeu ! Pour un premier essai, prends « Au clair de la lune » en Facile, dans une pièce calme, l'embouchure à 20 ou 30 cm du micro.</p>
+    <p id="ecoute" role="status"></p>
+    <fieldset>
+      <legend>Coche ce que tu remarques</legend>
+      <div id="soucis"></div>
+    </fieldset>
+    <label>Je joue avec
+      <select id="source">
+        <option>une embouchure seule</option>
+        <option>une trompette entière</option>
+        <option>la voix ou un sifflement</option>
+        <option>le doigt, sans micro</option>
+      </select>
+    </label>
+    <label>Ton avis : ce qui te plaît, ce qui te gêne, sur quelle mélodie
+      <textarea id="avis" rows="4"></textarea>
+    </label>
+    <details>
+      <summary>Voir le message à envoyer</summary>
+      <pre id="message"></pre>
+    </details>
+    <button id="envoyer" class="principal">Envoyer mon retour</button>
+    <p id="envoi" class="petit" role="status">Tu choisis à qui l'envoyer : réponds à la personne qui t'a donné le lien. Le jeu n'envoie rien tout seul.</p>
+    <button id="fermer-aide">Retour au jeu</button>
+  </section>
+</main>
+
+<script src="js/hauteur.js"></script>
+<script src="js/melodies.js"></script>
+<script src="js/regles.js"></script>
+<script src="js/dessin.js"></script>
+<script src="js/retour.js"></script>
+<script src="js/jeu.js"></script>
+</body>
+</html>

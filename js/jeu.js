@@ -1,0 +1,411 @@
+// Déroulement du jeu : écrans, micro, sons et boucle d'animation.
+(function () {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+  const toile = $('scene');
+  const ctx = toile.getContext('2d');
+  const { NIVEAUX } = Regles;
+  const AIDES = {
+    facile: 'Plus lent, grands passages. La mélodie va toujours jusqu\'au bout.',
+    normal: 'À la vraie vitesse, avec 5 vies.',
+    expert: 'Un peu plus rapide, passages étroits, 3 vies.',
+  };
+
+  // ---------------------------------------------------------------- Mémoire
+  const CLE = 'oiseau-embouchure';
+  const memoire = { confortable: null, niveau: 'facile', casque: false, seuil: 0.006, retard: 110, records: {} };
+  try { Object.assign(memoire, JSON.parse(localStorage.getItem(CLE)) || {}); } catch { /* navigation privée */ }
+  if (!NIVEAUX[memoire.niveau]) memoire.niveau = 'facile';
+  function memoriser() { try { localStorage.setItem(CLE, JSON.stringify(memoire)); } catch { /* idem */ } }
+
+  // ---------------------------------------------------------------- Son
+  let audio = null, sortie = null, analyseur = null, flux = null;
+  const tampon = new Float32Array(2048);
+
+  async function ouvrirAudio() {
+    if (!audio) {
+      audio = new (window.AudioContext || window.webkitAudioContext)();
+      sortie = audio.createGain();
+      sortie.connect(audio.destination);
+    }
+    await audio.resume();
+  }
+
+  async function ouvrirMicro() {
+    if (flux && flux.getAudioTracks()[0].readyState === 'live') return;
+    // Ces traitements sont faits pour la voix : ils effaceraient une partie du son de l'embouchure.
+    flux = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+    });
+    analyseur = audio.createAnalyser();
+    analyseur.fftSize = tampon.length;
+    audio.createMediaStreamSource(flux).connect(analyseur);
+  }
+
+  function fermerMicro() {
+    if (flux) flux.getTracks().forEach((p) => p.stop());
+    flux = analyseur = null;
+  }
+
+  // Tic sans hauteur précise : le micro ne peut pas le prendre pour une note.
+  function tic(quand, fort) {
+    const duree = 0.03;
+    const bruit = audio.createBuffer(1, audio.sampleRate * duree, audio.sampleRate);
+    const d = bruit.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
+    const source = audio.createBufferSource(), filtre = audio.createBiquadFilter(), gain = audio.createGain();
+    source.buffer = bruit;
+    filtre.type = 'highpass'; filtre.frequency.value = fort ? 2500 : 4500;
+    gain.gain.value = fort ? 0.7 : 0.35;
+    source.connect(filtre).connect(gain).connect(sortie);
+    source.start(quand);
+  }
+
+  function noteGuide(quand, duree, midi) {
+    const osc = audio.createOscillator(), filtre = audio.createBiquadFilter(), gain = audio.createGain();
+    osc.type = 'sawtooth'; osc.frequency.value = Hauteur.versFreq(midi);
+    filtre.type = 'lowpass'; filtre.frequency.value = 1400;
+    gain.gain.setValueAtTime(0, quand);
+    gain.gain.linearRampToValueAtTime(0.16, quand + 0.03);
+    gain.gain.setValueAtTime(0.13, quand + duree * 0.75);
+    gain.gain.linearRampToValueAtTime(0, quand + duree * 0.95);
+    osc.connect(filtre).connect(gain).connect(sortie);
+    osc.start(quand); osc.stop(quand + duree);
+  }
+
+  // Tous les sons d'une écoute ou d'une partie sont programmés d'avance ; on les coupe en changeant de sortie.
+  function couperSons() {
+    if (!audio) return;
+    sortie.disconnect();
+    sortie = audio.createGain();
+    sortie.connect(audio.destination);
+  }
+
+  // ---------------------------------------------------------------- Hauteur jouée
+  let modeDoigt = false, doigtY = null;
+  let sauts = 0, brutAvant = null;        // sauts d'octave soudains, pour le retour des testeurs
+  let recentes = [], derniereNote = -1;   // dernières mesures ; instant de la dernière note entendue
+
+  /** Hauteur jouée maintenant (MIDI), ou null. */
+  function ecouterMicro() {
+    if (!analyseur) return null;
+    analyseur.getFloatTimeDomainData(tampon);
+    const r = Hauteur.detecter(tampon, audio.sampleRate, memoire.seuil);
+    if (!r.freq) { recentes = []; brutAvant = null; return null; }
+    const brut = Hauteur.versMidi(r.freq);
+    if (brutAvant !== null && Math.abs(Math.abs(brut - brutAvant) - 12) < 0.7) sauts++;
+    brutAvant = brut;
+    recentes.push(brut);
+    if (recentes.length > 3) recentes.shift();
+    return Hauteur.mediane(recentes);
+  }
+
+  // ---------------------------------------------------------------- Écrans
+  let ecran = 'accueil', partie = null;
+  function montrer(nom) {
+    ecran = nom;
+    document.querySelectorAll('.ecran').forEach((e) => { e.hidden = e.id !== nom; });
+    $('bandeau').hidden = nom !== 'jeu';
+    if (nom === 'choix') remplirChoix();
+    const premier = nom !== 'jeu' && $(nom).querySelector('.principal');
+    if (premier) premier.focus({ preventScroll: true });
+  }
+
+  function erreur(texte) { $('erreur').textContent = texte; $('erreur').hidden = !texte; }
+
+  const PANNES = {
+    NotAllowedError: 'Le micro est bloqué. Autorise-le dans les réglages du navigateur pour cette page, puis recommence.',
+    NotFoundError: 'Aucun micro trouvé sur cet appareil.',
+    NotReadableError: 'Le micro est déjà utilisé par une autre application. Ferme-la, puis recommence.',
+  };
+
+  $('avec-micro').onclick = async () => {
+    erreur('');
+    if (!navigator.mediaDevices) return erreur('Le micro ne marche que sur une page sécurisée (adresse en https).');
+    try {
+      await ouvrirAudio();
+      await ouvrirMicro();
+    } catch (e) {
+      return erreur(PANNES[e.name] || `Le micro n'a pas pu démarrer (${e.name}).`);
+    }
+    modeDoigt = false;
+    commencerReglage();
+  };
+
+  $('au-doigt').onclick = async () => {
+    erreur('');
+    fermerMicro();
+    await ouvrirAudio();
+    modeDoigt = true;
+    montrer('choix');
+  };
+
+  // Note confortable : il faut la tenir une seconde et demie, sans trop bouger.
+  let tenues = [], tempsTenu = 0;
+  function commencerReglage() {
+    tenues = []; tempsTenu = 0;
+    $('passer-reglage').hidden = memoire.confortable === null;
+    montrer('reglage');
+  }
+  function suivreReglage(midi, dt) {
+    if (midi === null) tempsTenu = Math.max(0, tempsTenu - dt);
+    else {
+      if (tenues.length && Math.abs(midi - Hauteur.mediane(tenues)) > 2) { tenues = []; tempsTenu = 0; }
+      tenues.push(midi);
+      tempsTenu += dt;
+    }
+    if (tempsTenu === 0) tenues = [];
+    $('tenue').style.width = `${Math.min(100, (tempsTenu / 1.5) * 100)}%`;
+    if (tempsTenu >= 1.5) {
+      memoire.confortable = Hauteur.mediane(tenues);
+      memoriser();
+      montrer('choix');
+    }
+  }
+  $('passer-reglage').onclick = () => montrer('choix');
+  $('refaire-reglage').onclick = () => (modeDoigt ? montrer('accueil') : commencerReglage());
+  $('retour-accueil').onclick = () => { couperSons(); montrer('accueil'); };
+
+  const dessinEtoiles = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
+
+  function remplirChoix() {
+    $('niveaux').replaceChildren(...Object.entries(NIVEAUX).map(([cle, n]) => {
+      const b = document.createElement('button');
+      b.textContent = n.nom;
+      b.setAttribute('aria-pressed', cle === memoire.niveau);
+      b.onclick = () => { memoire.niveau = cle; memoriser(); remplirChoix(); };
+      return b;
+    }));
+    $('aide-niveau').textContent = AIDES[memoire.niveau];
+    $('liste').replaceChildren(...MELODIES.map((m) => {
+      const li = document.createElement('li');
+      const jouer = document.createElement('button'), ecoute = document.createElement('button');
+      const nom = document.createElement('span'), detail = document.createElement('small'), score = document.createElement('span');
+      nom.textContent = m.titre; detail.textContent = m.detail; nom.append(detail);
+      score.className = 'score';
+      score.textContent = dessinEtoiles(memoire.records[`${m.id}/${memoire.niveau}`] || 0);
+      jouer.className = 'jouer'; jouer.append(nom, score);
+      jouer.onclick = () => lancer(m);
+      ecoute.className = 'ecouter'; ecoute.textContent = '♪';
+      ecoute.setAttribute('aria-label', `Écouter ${m.titre}`);
+      ecoute.onclick = () => ecouterMelodie(m);
+      li.append(jouer, ecoute);
+      return li;
+    }));
+    $('casque').checked = memoire.casque;
+    $('seuil').value = memoire.seuil;
+    $('retard').value = memoire.retard;
+    $('valeur-retard').textContent = `${memoire.retard} ms`;
+  }
+  $('casque').onchange = (e) => { memoire.casque = e.target.checked; memoriser(); };
+  $('seuil').oninput = (e) => { memoire.seuil = Number(e.target.value); memoriser(); };
+  $('retard').oninput = (e) => {
+    memoire.retard = Number(e.target.value); $('valeur-retard').textContent = `${memoire.retard} ms`; memoriser();
+  };
+
+  function preparer(m) {
+    const niveau = NIVEAUX[memoire.niveau];
+    const { notes, duree } = Regles.lire(m.notes);
+    const midiDo = Regles.transposer(notes, memoire.confortable ?? 62);
+    return { m, niveau, notes, duree, midiDo, bpm: m.bpm * niveau.vitesse };
+  }
+
+  let ecouteEnCours = null;
+  async function ecouterMelodie(m) {
+    await ouvrirAudio();
+    couperSons();
+    if (ecouteEnCours && ecouteEnCours.m === m && audio.currentTime < ecouteEnCours.fin) { ecouteEnCours = null; return; }
+    const p = preparer(m), temps = 60 / p.bpm, t0 = audio.currentTime + 0.1;
+    for (const n of p.notes) noteGuide(t0 + n.debut * temps, n.duree * temps, p.midiDo + n.demiTons);
+    ecouteEnCours = { m, fin: t0 + p.duree * temps };
+  }
+
+  // ---------------------------------------------------------------- Partie
+  let verrouEcran = null;
+  async function lancer(m) {
+    await ouvrirAudio();
+    couperSons();
+    ecouteEnCours = null;
+    const p = preparer(m), temps = 60 / p.bpm;
+    const { bas, haut } = Regles.etendue(p.notes);
+    const depart = audio.currentTime + 0.3 + m.temps * temps;   // après une mesure de décompte
+    // Première note donnée pendant le décompte, pour que l'élève sache d'où partir.
+    noteGuide(audio.currentTime + 0.3, temps * 2, p.midiDo + p.notes[0].demiTons);
+    for (let i = -m.temps; i < p.duree; i++) tic(depart + i * temps, ((i % m.temps) + m.temps) % m.temps === 0);
+    if (memoire.casque) for (const n of p.notes) noteGuide(depart + n.debut * temps, n.duree * temps, p.midiDo + n.demiTons);
+
+    partie = {
+      ...p, temps, depart, obstacles: Regles.obstacles(p.notes, p.midiDo, p.bpm, p.niveau),
+      bas: p.midiDo + bas - 5, haut: p.midiDo + haut + 5,
+      vies: p.niveau.vies, passes: 0, choc: 0, dernier: null,
+      midi: p.midiDo + p.notes[0].demiTons, pente: 0, sonne: false,
+    };
+    doigtY = null; derniereNote = -1; recentes = []; sauts = 0; brutAvant = null;
+    $('titre-partie').textContent = m.titre;
+    majBandeau();
+    montrer('jeu');
+    try { verrouEcran = await navigator.wakeLock?.request('screen'); } catch { /* facultatif */ }
+  }
+
+  function majBandeau() {
+    $('vies').textContent = '♥'.repeat(partie.vies);
+    $('compte').textContent = `${partie.passes} / ${partie.obstacles.length}`;
+  }
+
+  function terminer(auBout) {
+    couperSons();
+    verrouEcran?.release(); verrouEcran = null;
+    const total = partie.obstacles.length, n = auBout ? Regles.etoiles(partie.passes, total) : 0;
+    const cle = `${partie.m.id}/${memoire.niveau}`;
+    if (n > (memoire.records[cle] || 0)) { memoire.records[cle] = n; memoriser(); }
+    $('titre-resultat').textContent = !auBout ? 'Plus de vies !' : ['Continue, ça vient !', 'Bien joué !', 'Très beau vol !', 'Vol parfait !'][n];
+    $('etoiles').textContent = dessinEtoiles(n);
+    $('etoiles').setAttribute('aria-label', `${n} étoile${n > 1 ? 's' : ''} sur 3`);
+    $('detail-resultat').textContent = `${partie.passes} obstacle${partie.passes > 1 ? 's' : ''} passé${partie.passes > 1 ? 's' : ''} sur ${total}.`
+      + (!auBout ? ' Essaie en Facile : la mélodie va toujours jusqu\'au bout.' : n === 0 ? ' Écoute la mélodie avec ♪ avant de recommencer.' : '');
+    montrer('resultat');
+  }
+
+  // ---------------------------------------------------------------- Aide et retour des testeurs
+  let ecranAvantAide = 'accueil';
+  document.querySelectorAll('.vers-aide').forEach((b) => {
+    b.onclick = () => { ecranAvantAide = ecran;
+      if (ecran === 'choix') { couperSons(); ecouteEnCours = null; }
+      montrer('aide'); $('aide').scrollTop = 0; Retour.actualiser(etatPourRetour()); };
+  });
+  $('fermer-aide').onclick = () => montrer(ecranAvantAide);
+
+  function etatPourRetour() {
+    const ms = (s) => (s ? `${Math.round(s * 1000)} ms` : 'inconnu');
+    return {
+      reglages: `${NIVEAUX[memoire.niveau].nom}, retard ${memoire.retard} ms, seuil micro ${memoire.seuil}, casque ${memoire.casque ? 'oui' : 'non'}`,
+      depart: memoire.confortable === null ? 'pas réglée' : `${Math.round(Hauteur.versFreq(memoire.confortable))} Hz`,
+      son: audio ? `${audio.sampleRate} Hz, sortie ${ms(audio.outputLatency || audio.baseLatency)}` : 'pas démarré',
+      partie: partie ? `${partie.m.titre}, ${partie.passes} / ${partie.obstacles.length} passés, ${sauts} saut(s) d'octave` : 'aucune',
+    };
+  }
+
+  function montrerEcoute() {
+    let texte = 'Pour tester le micro ici, lance d\'abord «\u00a0Jouer à l\'embouchure\u00a0».';
+    if (analyseur && audio.state === 'suspended') texte = 'Le micro attend\u00a0: la partie est en pause.';
+    else if (analyseur) {
+      const midi = ecouterMicro();
+      texte = midi === null ? 'Micro\u00a0: aucune note entendue. Joue un son pour vérifier.' : `Micro\u00a0: j'entends une note à ${Math.round(Hauteur.versFreq(midi))} Hz.`;
+    }
+    if ($('ecoute').textContent !== texte) $('ecoute').textContent = texte;
+  }
+
+  // audio.suspend() arrête l'horloge du jeu et les sons programmés : tout reprend exactement au même endroit.
+  async function mettreEnPause() {
+    if (ecran !== 'jeu') return;
+    montrer('en-pause');
+    await audio.suspend();
+  }
+  $('pause').onclick = mettreEnPause;
+  $('reprendre').onclick = async () => { partie.dernier = null; montrer('jeu'); await audio.resume(); };
+  $('recommencer').onclick = $('rejouer').onclick = () => lancer(partie.m);
+  $('quitter').onclick = $('autre').onclick = async () => { couperSons(); await audio.resume(); montrer('choix'); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) mettreEnPause(); });
+
+  // Commande au doigt, à la souris ou au clavier
+  const touches = new Set();
+  toile.addEventListener('pointerdown', (e) => { doigtY = e.clientY; toile.setPointerCapture(e.pointerId); });
+  toile.addEventListener('pointermove', (e) => { if (doigtY !== null) doigtY = e.clientY; });
+  for (const fin of ['pointerup', 'pointercancel']) toile.addEventListener(fin, () => { doigtY = null; });
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') mettreEnPause();
+    if (ecran === 'jeu' && e.key.startsWith('Arrow')) { touches.add(e.key); e.preventDefault(); }
+  });
+  addEventListener('keyup', (e) => touches.delete(e.key));
+
+  // ---------------------------------------------------------------- Animation
+  let largeur = 0, hauteur = 0;
+  function dimensionner() {
+    const echelle = Math.min(devicePixelRatio || 1, 2);
+    largeur = innerWidth; hauteur = innerHeight;
+    toile.width = largeur * echelle; toile.height = hauteur * echelle;
+    ctx.setTransform(echelle, 0, 0, echelle, 0, 0);
+  }
+  addEventListener('resize', dimensionner);
+  dimensionner();
+
+  const HAUT_LIBRE = 60;   // place du bandeau
+  const versY = (midi) => HAUT_LIBRE + ((partie.haut - midi) / (partie.haut - partie.bas)) * (hauteur - HAUT_LIBRE - 20);
+  const depuisY = (y) => partie.haut - ((y - HAUT_LIBRE) / (hauteur - HAUT_LIBRE - 20)) * (partie.haut - partie.bas);
+  const borner = (v, a, b) => Math.min(b, Math.max(a, v));
+
+  function avancer(t, dt) {
+    const p = partie;
+    let cible = null;
+    if (modeDoigt) {
+      if (doigtY !== null) cible = depuisY(doigtY);
+      else if (touches.has('ArrowUp')) cible = p.midi + 1.5;
+      else if (touches.has('ArrowDown')) cible = p.midi - 1.5;
+      else if (touches.has('ArrowRight')) cible = p.midi;
+    // Pendant le décompte, le haut-parleur donne la première note : on n'écoute pas encore.
+    } else if (t > -p.temps) cible = ecouterMicro();
+
+    const avant = p.midi;
+    if (cible !== null) {
+      derniereNote = t;
+      p.midi += (borner(cible, p.bas - 1, p.haut + 1) - p.midi) * (1 - Math.exp(-dt / 0.035));
+    } else if (t > 0 && t - derniereNote > 0.25) {
+      p.midi = Math.max(p.bas, p.midi - 9 * dt);   // plus de souffle : l'oiseau redescend
+    }
+    p.sonne = cible !== null;
+    p.pente += ((-(p.midi - avant) / Math.max(dt, 0.001)) * 0.03 - p.pente) * Math.min(1, dt * 10);
+    p.choc = Math.max(0, p.choc - dt * 2.5);
+
+    const retard = modeDoigt ? 0 : memoire.retard / 1000;
+    for (const o of p.obstacles) {
+      const sort = Regles.juger(o, t - retard, dt, p.midi, t - derniereNote < 0.12);
+      if (sort === 'passe') p.passes++;
+      if (sort === 'touche') {
+        p.choc = 1;
+        if (p.niveau.vies && --p.vies === 0) { majBandeau(); return terminer(false); }
+      }
+      if (sort) majBandeau();
+    }
+    if (t > p.duree * p.temps + 0.6) terminer(true);
+  }
+
+  function dessinerPartie(t) {
+    const p = partie;
+    const parSeconde = Math.max(95, Math.min(largeur * 0.2, 190)) / p.temps;
+    const xOiseau = Math.max(70, largeur * 0.22);
+    const tVu = t - (modeDoigt ? 0 : memoire.retard / 1000);
+    Dessin.decor(ctx, largeur, hauteur, t * parSeconde);
+    for (const o of p.obstacles) {
+      const x = xOiseau + (o.debut - tVu) * parSeconde, l = (o.fin - o.debut) * parSeconde;
+      if (x > largeur || x + l < 0) continue;
+      Dessin.obstacle(ctx, x, l, versY(o.midi + o.ouverture), versY(o.midi - o.ouverture), hauteur, o);
+    }
+    Dessin.oiseau(ctx, xOiseau, versY(p.midi), 17, { pente: p.pente, sonne: p.sonne, choc: p.choc, t });
+    if (t < 0) Dessin.annonce(ctx, largeur, hauteur, String(borner(Math.ceil(-t / p.temps), 1, p.m.temps)));
+  }
+
+  let avantImage = 0;
+  function image(maintenant) {
+    requestAnimationFrame(image);
+    const dtImage = Math.min(0.1, (maintenant - avantImage) / 1000);
+    avantImage = maintenant;
+    if (ecran === 'jeu') {
+      const t = audio.currentTime - partie.depart;
+      const dt = partie.dernier === null ? 0 : borner(t - partie.dernier, 0, 0.1);
+      partie.dernier = t;
+      avancer(t, dt);
+      dessinerPartie(t);
+    } else if (ecran === 'en-pause') {
+      dessinerPartie(partie.dernier ?? 0);
+    } else {
+      const s = maintenant / 1000;
+      Dessin.decor(ctx, largeur, hauteur, s * 30);
+      let midi = null;
+      if (ecran === 'aide' && Math.floor(s * 5) !== Math.floor((s - dtImage) * 5)) montrerEcoute();
+      if (ecran === 'reglage') { midi = ecouterMicro(); suivreReglage(midi, dtImage); }
+      Dessin.oiseau(ctx, largeur * 0.5, Math.max(40, hauteur * 0.09) + Math.sin(s * 2) * 8, 20, { pente: 0, sonne: midi !== null, choc: 0, t: s });
+    }
+  }
+  requestAnimationFrame(image);
+})();
