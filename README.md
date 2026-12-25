@@ -62,7 +62,7 @@ Ni bibliothèque, ni étape de construction. Pas de modules ni de `fetch` : le j
 - `js/melodies.js` : les mélodies ; la notation est expliquée en tête du fichier
 - `js/regles.js` : transposition, obstacles, collisions, étoiles
 - `js/dessin.js` : dessins communs (notes, bulles, décompte)
-- `js/mondes.js` : outils communs, monde « Au clair de la lune » et scène finale ; les autres mondes sont dans `js/monde-*.js`
+- `js/mondes.js` : outils communs, monde « Comptines » et scène finale ; les autres mondes sont dans `js/monde-*.js`
 - `js/gags.js` : les fins ratées
 - `js/personnages.js` : les cuivres, leurs mines et leurs accessoires
 - `js/effets.js` : étincelles, feux d'artifice, confettis

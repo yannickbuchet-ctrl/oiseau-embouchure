@@ -1,4 +1,4 @@
-// Outils communs aux mondes, le monde « Au clair de la lune » et la scène de fin de partie. Les autres mondes : js/monde-*.js
+// Outils communs aux mondes, le monde « Comptines » et la scène de fin de partie. Les autres mondes : js/monde-*.js
 // Un monde offre decor() et obstacle(). ambiance : { t, eclat (0 à 3), progres (0 à 1), sonne }
 (function (racine) {
   'use strict';

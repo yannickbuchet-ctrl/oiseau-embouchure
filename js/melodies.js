@@ -49,7 +49,7 @@
       ],
     },
     {
-      id: 'lune', nom: 'Au clair de la lune', melodies: [
+      id: 'lune', nom: 'Comptines', melodies: [
         {
           id: 'clair-debut', titre: 'Au clair de la lune', detail: 'le début', bpm: 80, temps: 4,
           notes: `do do do ré  mi:2 ré:2 v  do mi ré ré  do:4 v
