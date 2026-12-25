@@ -7,14 +7,14 @@
   const ctx = toile.getContext('2d');
   const { NIVEAUX } = Regles;
   const AIDES = {
-    facile: 'Plus lent, grands passages. La mélodie va toujours jusqu\'au bout.',
-    normal: 'À la vraie vitesse, avec 5 vies.',
-    expert: 'Un peu plus rapide, passages étroits, 3 vies.',
+    facile: 'Plus lent, grands passages.',
+    normal: 'À la vraie vitesse.',
+    expert: 'Un peu plus rapide, passages étroits.',
   };
 
   // ---------------------------------------------------------------- Mémoire
   const CLE = 'oiseau-embouchure';
-  const memoire = { confortable: null, niveau: 'facile', casque: false, seuil: 0.006, retard: 110, instrument: 'sib', records: {}, combos: {}, tenue: {}, toutOuvert: false };
+  const memoire = { confortable: null, niveau: 'facile', casque: false, seuil: 0.006, retard: 110, instrument: 'sib', records: {}, combos: {}, tenue: {}, toutOuvert: false, monde: 'noel', essaiOuvert: false };
   try { Object.assign(memoire, JSON.parse(localStorage.getItem(CLE)) || {}); } catch { /* navigation privée */ }
   if (!NIVEAUX[memoire.niveau]) memoire.niveau = 'facile';
   if (!Regles.INSTRUMENTS[memoire.instrument]) memoire.instrument = 'sib';
@@ -92,6 +92,28 @@
     source.connect(filtre).connect(gain).connect(sortie); source.start();
   }
 
+  // Bruitages des gags : glissades, bruits, et le trombone triste pour finir.
+  function sonnerGag(gag) {
+    const t = audio.currentTime + 0.02;
+    const glisse = (quand, duree, de, a, volume = 0.16, type = 'triangle', tremble = 0) => {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = type; o.frequency.setValueAtTime(de, t + quand); o.frequency.exponentialRampToValueAtTime(a, t + quand + duree);
+      if (tremble) { const v = audio.createOscillator(), p = audio.createGain(); v.frequency.value = tremble; p.gain.value = de * 0.06; v.connect(p).connect(o.frequency); v.start(t + quand); v.stop(t + quand + duree); }
+      g.gain.setValueAtTime(0, t + quand); g.gain.linearRampToValueAtTime(volume, t + quand + 0.02); g.gain.setValueAtTime(volume, t + quand + duree * 0.7); g.gain.linearRampToValueAtTime(0, t + quand + duree);
+      o.connect(g).connect(sortie); o.start(t + quand); o.stop(t + quand + duree);
+    };
+    const choc = (quand, duree, grave, volume) => {
+      const b = audio.createBuffer(1, audio.sampleRate * duree, audio.sampleRate), d = b.getChannelData(0), s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
+      s.buffer = b; f.type = 'lowpass'; f.frequency.value = grave; g.gain.value = volume; s.connect(f).connect(g).connect(sortie); s.start(t + quand);
+    };
+    if (gag === 'piston') { glisse(0.3, 0.75, 1500, 250); choc(1.12, 0.35, 500, 0.8); glisse(1.12, 0.2, 160, 50, 0.3); glisse(2.6, 0.5, 200, 600, 0.12, 'triangle', 14); }
+    if (gag === 'explosion') { glisse(0.3, 1.2, 120, 900, 0.1, 'sawtooth', 24); choc(1.5, 0.9, 700, 0.8); glisse(1.5, 0.5, 120, 35, 0.35); for (const [k, q] of [2.5, 2.7, 2.95].entries()) glisse(q, 0.09, 1400 - k * 250, 1100 - k * 250, 0.07); }
+    if (gag === 'ballon') { glisse(0, 0.8, 200, 500, 0.06, 'sine'); glisse(0.8, 2.2, 420, 90, 0.13, 'sawtooth', 31); choc(3.2, 0.15, 400, 0.5); }
+    [58, 57, 56].forEach((n, i) => glisse(3.4 + i * 0.32, 0.28, Hauteur.versFreq(n), Hauteur.versFreq(n - 0.4), 0.09, 'sawtooth'));
+    glisse(4.36, 1.1, Hauteur.versFreq(55), Hauteur.versFreq(53.5), 0.1, 'sawtooth', 6);
+  }
+
   // Tous les sons d'une écoute ou d'une partie sont programmés d'avance ; on les coupe en changeant de sortie.
   function couperSons() {
     if (!audio) return;
@@ -126,6 +148,7 @@
     document.querySelectorAll('.ecran').forEach((e) => { e.hidden = e.id !== nom; });
     $('bandeau').hidden = nom !== 'jeu';
     if (nom === 'choix') remplirChoix();
+    if (nom === 'mondes') remplirMondes();
     const premier = $(nom)?.querySelector('.principal');
     if (premier) premier.focus({ preventScroll: true });
   }
@@ -156,7 +179,7 @@
     fermerMicro();
     await ouvrirAudio();
     modeDoigt = true;
-    montrer('choix');
+    montrer('mondes');
   };
 
   // Note confortable : il faut la tenir une seconde et demie, sans trop bouger.
@@ -178,38 +201,40 @@
     if (tempsTenu >= 1.5) {
       memoire.confortable = Hauteur.mediane(tenues);
       memoriser();
-      montrer('choix');
+      montrer('mondes');
     }
   }
-  $('passer-reglage').onclick = () => montrer('choix');
+  $('passer-reglage').onclick = () => montrer('mondes');
   $('refaire-reglage').onclick = () => (modeDoigt ? montrer('accueil') : commencerReglage());
   $('retour-accueil').onclick = () => { couperSons(); montrer('accueil'); };
 
   const dessinEtoiles = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
 
-  function remplirChoix() {
-    $('niveaux').replaceChildren(...Object.entries(NIVEAUX).map(([cle, n]) => {
-      const b = document.createElement('button');
-      b.textContent = n.nom;
-      b.setAttribute('aria-pressed', cle === memoire.niveau);
-      b.onclick = () => { memoire.niveau = cle; memoriser(); remplirChoix(); };
-      return b;
-    }));
-    $('aide-niveau').textContent = AIDES[memoire.niveau];
-    $('liste').replaceChildren(...MELODIES.map((m) => {
-      const li = document.createElement('li');
-      const jouer = document.createElement('button'), ecoute = document.createElement('button');
-      const nom = document.createElement('span'), detail = document.createElement('small'), score = document.createElement('span');
-      const combo = memoire.combos[`${m.id}/${memoire.niveau}`] || 0;
-      nom.textContent = m.titre; detail.textContent = m.detail + (combo >= 3 ? ` · combo ${combo}` : ''); nom.append(detail);
-      score.className = 'score';
-      score.textContent = dessinEtoiles(memoire.records[`${m.id}/${memoire.niveau}`] || 0);
-      jouer.className = 'jouer'; jouer.append(nom, score);
-      jouer.onclick = () => lancer(m);
-      ecoute.className = 'ecouter'; ecoute.textContent = '♪';
-      ecoute.setAttribute('aria-label', `Écouter ${m.titre}`);
-      ecoute.onclick = () => ecouterMelodie(m);
-      li.append(jouer, ecoute);
+  // ---------------------------------------------------------------- La carte des mondes et les mélodies
+  const progres = () => {
+    const p = Regles.progression(LISTE_MONDES, memoire.records);
+    if (ESSAI && memoire.essaiOuvert) p.mondeOuvert = p.melodieOuverte = p.niveauOuvert = () => true;
+    return p;
+  };
+  const etoilesDuMonde = (monde) => monde.melodies.reduce((somme, m) => somme + Object.keys(NIVEAUX).reduce((s, n) => s + (memoire.records[`${m.id}/${n}`] || 0), 0), 0);
+  const element = (balise, classe, texte = '') => Object.assign(document.createElement(balise), { className: classe, textContent: texte });
+  const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+
+  function remplirMondes() {
+    const p = progres();
+    $('carte').replaceChildren(...LISTE_MONDES.map((monde, i) => {
+      const ouvert = p.mondeOuvert(monde), finies = monde.melodies.filter(p.finie).length, total = monde.melodies.length;
+      const li = document.createElement('li'), b = element('button', 'monde'), image = document.createElement('canvas'), textes = element('span', 'textes');
+      image.width = 560; image.height = 170;
+      const c = image.getContext('2d');
+      c.scale(0.5, 0.5);
+      c.translate(-330, -40);   // cadré sur le compagnon du décor
+      Mondes.MONDES[monde.id].decor(c, 1450, 560, 300, { t: 2, eclat: ouvert ? 1 : 0, progres: finies / total });
+      textes.append(element('strong', '', monde.nom), element('small', '', ouvert ? `${finies} sur ${pluriel(total, 'mélodie')} · ${etoilesDuMonde(monde)} ★` : `Termine « ${LISTE_MONDES[i - 1].nom} » pour l'ouvrir`));
+      b.append(image, textes);
+      b.disabled = !ouvert;
+      b.onclick = () => { memoire.monde = mondeMenu = monde.id; memoriser(); montrer('choix'); $('choix').scrollTop = 0; };
+      li.append(b);
       return li;
     }));
     $('casque').checked = memoire.casque;
@@ -217,6 +242,37 @@
     $('retard').value = memoire.retard;
     $('instrument').value = memoire.instrument;
     $('valeur-retard').textContent = `${memoire.retard} ms`;
+    $('ouvrir-mondes').hidden = !ESSAI;
+    $('ouvrir-mondes').textContent = memoire.essaiOuvert ? 'Essai : revenir à la vraie progression' : 'Essai : ouvrir tous les mondes';
+  }
+  $('ouvrir-mondes').onclick = () => { memoire.essaiOuvert = !memoire.essaiOuvert; memoriser(); remplirMondes(); };
+  $('vers-mondes').onclick = () => { couperSons(); ecouteEnCours = null; montrer('mondes'); };
+
+  function remplirChoix() {
+    const p = progres(), monde = LISTE_MONDES.find((x) => x.id === memoire.monde) || LISTE_MONDES[0];
+    $('titre-monde').textContent = monde.nom;
+    $('bilan-monde').textContent = `${monde.melodies.filter(p.finie).length} sur ${pluriel(monde.melodies.length, 'mélodie')} · ${etoilesDuMonde(monde)} ★`;
+    $('liste').replaceChildren(...monde.melodies.map((m, i) => {
+      const li = element('li', p.melodieOuverte(m) ? '' : 'ferme'), nom = element('span', 'nom');
+      nom.append(element('strong', '', m.titre), element('small', '', p.melodieOuverte(m) ? m.detail : `Gagne 1 ★ à la mélodie ${i} pour l'ouvrir`));
+      li.append(element('span', 'numero', String(m.rang)), nom);
+      if (!p.melodieOuverte(m)) return li;
+      const ecoute = element('button', 'ecouter', '♪');
+      ecoute.setAttribute('aria-label', `Écouter ${m.titre}`);
+      ecoute.onclick = () => ecouterMelodie(m);
+      const modes = element('div', 'modes');
+      for (const [cle, n] of Object.entries(NIVEAUX)) {
+        const b = element('button', 'jouer', n.nom), ouvert = p.niveauOuvert(m, cle), combo = memoire.combos[`${m.id}/${cle}`] || 0;
+        b.append(element('span', ouvert ? 'score' : 'cadenas', ouvert ? dessinEtoiles(p.etoilesDe(m, cle)) : '2 ★ avant'));
+        if (ouvert && combo >= 3) b.append(element('small', '', `combo ${combo}`));
+        b.disabled = !ouvert;
+        b.title = AIDES[cle];
+        b.onclick = () => { memoire.niveau = cle; memoriser(); lancer(m); };
+        modes.append(b);
+      }
+      li.append(ecoute, modes);
+      return li;
+    }));
   }
   $('casque').onchange = (e) => { memoire.casque = e.target.checked; memoriser(); };
   $('instrument').onchange = (e) => { memoire.instrument = e.target.value; memoriser(); };
@@ -249,7 +305,7 @@
     couperSons();
     ecouteEnCours = null;
     Effets.vider();
-    mondeMenu = m.monde || 'jour';
+    mondeMenu = memoire.monde = m.monde;
     const p = preparer(m), temps = 60 / p.bpm;
     const { bas, haut } = Regles.etendue(p.notes);
     const depart = audio.currentTime + 0.3 + m.temps * temps;   // après une mesure de décompte
@@ -263,7 +319,7 @@
     partie = {
       ...p, temps, depart, obstacles: Regles.obstacles(p.notes, p.midiDo, p.bpm, p.niveau, memoire.instrument),
       bas: p.midiDo + bas - 5, haut: p.midiDo + haut + 5,
-      vies: p.niveau.vies, passes: 0, combo: 0, meilleurCombo: 0, choc: 0, dernier: null,
+      vies: p.niveau.vies, passes: 0, ratees: 0, combo: 0, meilleurCombo: 0, choc: 0, dernier: null,
       midi: p.midiDo + p.notes[0].demiTons, pente: 0, sonne: false,
     };
     doigtY = null; derniereNote = -1; recentes = []; sauts = 0; brutAvant = null;
@@ -287,29 +343,43 @@
     }
   }
 
+  let prochainGag = null;
   function terminer(auBout) {
+    if (!auBout) {   // jamais deux fois de suite le même
+      const choix = Object.keys(Gags.LISTE).filter((g) => g !== prochainGag);
+      prochainGag = choix[Math.floor(Math.random() * choix.length)];
+    }
     couperSons();
     verrouEcran?.release(); verrouEcran = null;
-    const total = partie.obstacles.length, n = auBout ? Regles.etoiles(partie.passes, total) : 0;
-    const cle = `${partie.m.id}/${memoire.niveau}`, avant = Regles.totalEtoiles(memoire.records);
+    const total = partie.obstacles.length, n = auBout ? Regles.etoiles(partie.ratees) : 0;
+    const cle = `${partie.m.id}/${memoire.niveau}`, anciens = { ...memoire.records };
     if (n > (memoire.records[cle] || 0)) { memoire.records[cle] = n; memoriser(); }
     const combo = partie.meilleurCombo, ancien = memoire.combos[cle] || 0, record = combo >= 3 && combo > ancien;
     if (record) { memoire.combos[cle] = combo; memoriser(); }
     $('combo-resultat').hidden = combo < 3;
     $('combo-resultat').textContent = combo === total ? `Combo parfait : les ${total} notes à la suite !`
       : `Meilleur combo : ${combo} notes à la suite.${record && ancien ? ' Nouveau record !' : ''}`;
-    const nouveau = Regles.gagnees(avant, Regles.totalEtoiles(memoire.records));
-    $('gagne').hidden = !nouveau.length;
-    $('gagne').textContent = nouveau.length ? `Débloqué : ${nouveau.map((x) => x.nom).join(', ')} !` : '';
+    const nouveau = Regles.gagnees(Regles.totalEtoiles(anciens), Regles.totalEtoiles(memoire.records));
+    const ouvertures = [...Regles.nouveautes(LISTE_MONDES, anciens, memoire.records), ...nouveau.map((x) => `la récompense « ${x.nom} »`)];
+    $('gagne').hidden = !ouvertures.length;
+    $('gagne').textContent = ouvertures.length ? `Débloqué : ${ouvertures.join(', ')} !` : '';
     $('vers-loge').hidden = !nouveau.length;
-    $('titre-resultat').textContent = !auBout ? 'Plus de vies !' : ['Continue, ça vient !', 'Bien joué !', 'Très beau vol !', 'Vol parfait !'][n];
+    // La suite : la mélodie d'après, ou la première du monde suivant
+    const suite = MELODIES[MELODIES.indexOf(partie.m) + 1], pret = n > 0 && suite && progres().melodieOuverte(suite);
+    $('suivante').hidden = !pret;
+    if (pret) {
+      $('suivante').textContent = suite.monde === partie.m.monde ? `Mélodie suivante : ${suite.titre}` : `Monde suivant : ${LISTE_MONDES.find((x) => x.id === suite.monde).nom}`;
+      $('suivante').onclick = () => { if (suite.monde !== partie.m.monde) { memoire.monde = mondeMenu = suite.monde; memoriser(); montrer('choix'); } else { if (!progres().niveauOuvert(suite, memoire.niveau)) memoire.niveau = 'facile'; lancer(suite); } };
+    }
+    $('rejouer').classList.toggle('principal', !pret);
+    $('titre-resultat').textContent = !auBout ? { piston: 'Aplatie !', explosion: 'Boum !', ballon: 'Pfffrrt !' }[prochainGag] : ['Continue, ça vient !', 'Bien joué !', 'Très beau vol !', 'Vol parfait !'][n];
     $('etoiles').textContent = dessinEtoiles(n);
     $('etoiles').setAttribute('aria-label', `${n} étoile${n > 1 ? 's' : ''} sur 3`);
     $('detail-resultat').textContent = `${partie.passes} obstacle${partie.passes > 1 ? 's' : ''} passé${partie.passes > 1 ? 's' : ''} sur ${total}.`
-      + (!auBout ? ' Essaie en Facile : la mélodie va toujours jusqu\'au bout.' : n === 0 ? ' Écoute la mélodie avec ♪ avant de recommencer.' : '');
-    fin = { debut: performance.now() / 1000, etoiles: n };
+      + (!auBout ? ' À la troisième note ratée, c\'est fini. Écoute la mélodie avec ♪, puis retente ta chance.' : n < 3 ? ' Chaque note ratée coûte une étoile.' : '');
+    fin = { debut: performance.now() / 1000, etoiles: n, gag: auBout ? null : prochainGag, d: { x: abscisse(), y: versY(partie.midi), r: rayon() }, t: partie.dernier };
     Effets.vider();
-    applaudir(n);
+    if (auBout) applaudir(n); else sonnerGag(fin.gag);
     montrer('finale');
   }
 
@@ -356,7 +426,7 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) mettreEnPause(); });
 
   // ---------------------------------------------------------------- La loge : personnages, couleurs et accessoires
-  let ecranAvantLoge = 'choix';
+  let ecranAvantLoge = 'mondes';
   const boutonsLoge = Regles.RECOMPENSES.map((x) => {
     const b = document.createElement('button');
     b.onclick = () => {
@@ -412,7 +482,7 @@
   const parSeconde = () => Math.max(95, Math.min(largeur * 0.2, 190)) / partie.temps;
   const abscisse = () => Math.max(70, largeur * 0.22);
   const rayon = () => borner(Math.min(largeur, hauteur) * 0.03, 19, 27);
-  let mondeMenu = 'nuit', fin = null;
+  let mondeMenu = LISTE_MONDES.some((x) => x.id === memoire.monde) ? memoire.monde : 'noel', fin = null;
   const borner = (v, a, b) => Math.min(b, Math.max(a, v));
 
   function avancer(t, dt) {
@@ -452,7 +522,9 @@
       }
       if (sort === 'touche') {
         p.choc = 1;
+        p.ratees++;
         Effets.rater(abscisse(), versY(p.midi));
+        Effets.crier(borner(abscisse() + 50, 80, largeur - 80), versY(p.midi) - 55, p.ratees === 1 ? 'Aïe !' : 'Ouille !');
         if (p.niveau.vies && --p.vies === 0) { majBandeau(); return terminer(false); }
       }
       if (sort) majBandeau();
@@ -462,7 +534,7 @@
 
   function dessinerPartie(t) {
     const p = partie;
-    const vitesse = parSeconde(), xTrompette = abscisse(), monde = Mondes.MONDES[p.m.monde || 'jour'], eclat = Regles.eclat(p.combo);
+    const vitesse = parSeconde(), xTrompette = abscisse(), monde = Mondes.MONDES[p.m.monde], eclat = Regles.eclat(p.combo);
     const tVu = t - (modeDoigt ? 0 : memoire.retard / 1000);
     ctx.save();
     if (p.choc > 0 && !Effets.calme.matches) ctx.translate(Math.sin(t * 60) * 5 * p.choc, Math.cos(t * 47) * 3 * p.choc);
@@ -481,7 +553,7 @@
       if (x1 > 0 && x0 < largeur) Dessin.respiration(ctx, x0, x1, (versY(avant.midi) + versY(apres.midi)) / 2);
     }
     Dessin.trainee(ctx, xTrompette, versY(p.midi), rayon(), eclat, t);
-    Personnages.dessiner(ctx, xTrompette, versY(p.midi), rayon(), { pente: p.pente, sonne: p.sonne, choc: p.choc, t: t + 60, inspire, eclat,
+    Personnages.dessiner(ctx, xTrompette, versY(p.midi), rayon(), { pente: p.pente, sonne: p.sonne, choc: p.choc, t: t + 60, inspire, eclat, bosses: p.ratees,
       grave: borner((p.haut - p.midi) / (p.haut - p.bas), 0, 1) }, tenue);
     ctx.restore();
     if (t < 0) Dessin.annonce(ctx, largeur, hauteur, String(borner(Math.ceil(-t / p.temps), 1, p.m.temps)));
@@ -506,9 +578,14 @@
       dessinerPartie(partie.dernier ?? 0);
     } else if (ecran === 'finale' || ecran === 'resultat') {
       const s = maintenant / 1000 - fin.debut;
-      if (ecran === 'finale' && s > 3) montrer('resultat');
+      if (ecran === 'finale' && s > (fin.gag ? Gags.DUREE : 3)) montrer('resultat');
       fin.monte = ecran === 'resultat' ? (fin.monte || 0) + dtImage * 2.5 : 0;
-      Mondes.scene(ctx, largeur, hauteur, s, { etoiles: fin.etoiles, tenue, resultat: fin.monte });
+      if (fin.gag && ecran === 'finale') {
+        Mondes.MONDES[partie.m.monde].decor(ctx, largeur, hauteur, fin.t * parSeconde(), { t: s + 60, eclat: 0, progres: partie.passes / partie.obstacles.length });
+        Gags.LISTE[fin.gag](ctx, largeur, hauteur, s, fin.d, tenue);
+        return;
+      }
+      Mondes.scene(ctx, largeur, hauteur, s, { etoiles: fin.etoiles, bosses: Math.min(3, partie.ratees), tenue, resultat: fin.monte });
       if (fin.etoiles && Math.random() < fin.etoiles * dtImage * 9 && !Effets.calme.matches) Effets.confetti(largeur);
       Effets.avancer(dtImage); Effets.dessiner(ctx);
     } else {

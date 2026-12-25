@@ -1,4 +1,4 @@
-// Dessin du décor de jour : portées, clavier, pistons et pavillons, et des repères communs. Tout est tracé, sans image.
+// Dessins communs à tous les mondes : nuages, notes, bulle de respiration, traînée du combo, décompte. Tout est tracé, sans image.
 (function (racine) {
   'use strict';
 
@@ -18,94 +18,6 @@
     tete(0);
     if (double) { tete(22); ctx.fillRect(x + 4.5, y - 30, 24.5, 6); }
     else { ctx.beginPath(); ctx.moveTo(x + 6, y - 28); ctx.quadraticCurveTo(x + 18, y - 20, x + 13, y - 9); ctx.quadraticCurveTo(x + 13, y - 18, x + 6, y - 19); ctx.fill(); }
-  }
-
-  // Une portée qui ondule comme un ruban, avec des notes posées dessus.
-  function portee(ctx, l, base, avance) {
-    const onde = (x) => 14 * Math.sin((x + avance) / 130) + 6 * Math.sin((x + avance) / 57);
-    ctx.strokeStyle = C.portee; ctx.lineWidth = 2;
-    for (let k = 0; k < 5; k++) {
-      ctx.beginPath();
-      for (let x = 0; x <= l + 12; x += 12) ctx.lineTo(x, base + k * 11 + onde(x));
-      ctx.stroke();
-    }
-    ctx.fillStyle = C.portee;
-    const pas = 150;
-    for (let i = Math.floor(avance / pas) - 1; i * pas < avance + l + pas; i++) {
-      const x = i * pas - avance;
-      noteDecor(ctx, x, base + 11 * modulo(i * 3, 5) + onde(x), i % 2 === 0);
-    }
-  }
-
-  function clavier(ctx, l, h, avance) {
-    const touche = 34, haut = h - 38;
-    ctx.fillStyle = C.nacre; ctx.fillRect(0, haut, l, 38);
-    ctx.fillStyle = C.encre; ctx.fillRect(0, haut - 3, l, 3);
-    for (let i = Math.floor(avance / touche); i * touche < avance + l; i++) {
-      const x = i * touche - avance;
-      ctx.fillRect(x - 1, haut, 2, 38);
-      if (![0, 3].includes(modulo(i, 7))) ctx.fillRect(x - 9, haut, 18, 22);   // pas de touche noire entre si et do, mi et fa
-    }
-  }
-
-  function decor(ctx, l, h, avance) {
-    ctx.fillStyle = C.ciel;
-    ctx.fillRect(0, 0, l, h);
-    ctx.fillStyle = C.nuage;
-    for (let i = 0; i < 4; i++) {
-      const large = l + 260;
-      nuage(ctx, modulo((i * large) / 4 - avance * 0.12, large) - 130, h * (0.16 + 0.13 * ((i * 2) % 3)), 16 + 5 * (i % 3));
-    }
-    portee(ctx, l, h * 0.3, avance * 0.25);
-    portee(ctx, l, h * 0.68, avance * 0.4);
-    clavier(ctx, l, h, avance);
-  }
-
-  const teinte = (etat) => (etat === 'passe' ? C.passe : etat === 'touche' ? C.gris : C.laiton);
-
-  function tube(ctx, x, y0, large, y1, couleur, brillant) {
-    const haut = Math.min(y0, y1), h = Math.abs(y1 - y0);
-    ctx.fillStyle = couleur; ctx.beginPath(); ctx.rect(x, haut, large, h); ctx.fill(); ctx.stroke();
-    if (brillant) { ctx.fillStyle = C.reflet; ctx.fillRect(x + large * 0.18, haut, Math.max(2, large * 0.14), h); }
-  }
-
-  // En haut : un piston. Chemise, bague, tige fine et touche de nacre au bord du passage.
-  function piston(ctx, x, large, bord, etat) {
-    const vif = etat === 'attente', couleur = teinte(etat), corps = Math.min(large, 64) * 0.8, cx = x + large / 2;
-    tube(ctx, cx - corps / 2, -10, corps, bord - 40, couleur, vif);
-    ctx.fillStyle = vif ? C.ombre : couleur;
-    for (const y of [bord - 74, bord - 120]) { ctx.beginPath(); ctx.roundRect(cx - corps / 2 - 3, y, corps + 6, 9, 3); ctx.fill(); ctx.stroke(); }
-    tube(ctx, cx - Math.min(5, corps / 4), bord - 32, Math.min(10, corps / 2), bord - 10, C.nacre, false);
-    ctx.fillStyle = couleur;
-    ctx.beginPath(); ctx.roundRect(cx - corps / 2 - 3, bord - 46, corps + 6, 15, 5); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = C.nacre;
-    ctx.beginPath(); ctx.roundRect(x, bord - 12, large, 12, 6); ctx.fill(); ctx.stroke();
-  }
-
-  // En bas : un pavillon ouvert vers le haut.
-  function pavillon(ctx, x, large, bord, h, etat) {
-    const couleur = teinte(etat), cx = x + large / 2, col = Math.min(large * 0.26, 16), prof = Math.min(95, 40 + large * 0.5);
-    ctx.fillStyle = couleur;
-    ctx.beginPath();
-    ctx.moveTo(x, bord + 9);
-    ctx.quadraticCurveTo(cx - col, bord + prof * 0.35, cx - col, bord + prof);
-    ctx.lineTo(cx - col, h + 10); ctx.lineTo(cx + col, h + 10); ctx.lineTo(cx + col, bord + prof);
-    ctx.quadraticCurveTo(cx + col, bord + prof * 0.35, x + large, bord + 9);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-    if (etat === 'attente') { ctx.fillStyle = C.reflet; ctx.fillRect(cx - col * 0.55, bord + prof, Math.max(2, col * 0.4), h); }
-    ctx.fillStyle = etat === 'attente' ? C.reflet : couleur;
-    ctx.beginPath(); ctx.roundRect(x, bord, large, 11, 5.5); ctx.fill(); ctx.stroke();
-  }
-
-  function obstacle(ctx, x, large, haut, bas, h, o) {
-    ctx.lineWidth = 3; ctx.strokeStyle = C.encre; ctx.lineJoin = 'round';
-    piston(ctx, x, large, haut, o.etat);
-    pavillon(ctx, x, large, bas, h, o.etat);
-    if (o.etat === 'attente') {
-      ctx.fillStyle = C.encre;
-      ctx.font = `700 17px ${POLICE}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(o.nom, x + large / 2, (haut + bas) / 2);
-    }
   }
 
   // Pause pour respirer : une bulle d'air entre deux obstacles.
@@ -147,5 +59,5 @@
     ctx.fillStyle = C.encre; ctx.fillText(texte, l / 2, h * 0.3);
   }
 
-  racine.Dessin = { decor, obstacle, respiration, trainee, annonce, nuage, noteDecor, POLICE };
+  racine.Dessin = { respiration, trainee, annonce, nuage, noteDecor, POLICE };
 })(this);

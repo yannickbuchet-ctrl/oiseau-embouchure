@@ -19,6 +19,7 @@
     }
   }
   function mot(x, y, combo) { mots.push({ x, y, age: 0, texte: MOTS[Math.min(MOTS.length, combo / 5) - 1] }); }
+  function crier(x, y, texte) { mots.push({ x, y, age: 0, texte }); }
   function rater(x, y) {
     for (let i = 0; i < 7; i++) ajouter({ x, y, vx: hasard(-90, 40), vy: hasard(-70, 50), poids: 60, vie: hasard(0.4, 0.8), couleur: '#a7a4bf', taille: hasard(4, 8) });
   }
@@ -66,5 +67,5 @@
     }
     ctx.restore();
   }
-  racine.Effets = { vider, eclore, mot, rater, feu, confetti, animer, avancer, dessiner, calme };
+  racine.Effets = { vider, eclore, mot, crier, rater, feu, confetti, animer, avancer, dessiner, calme };
 })(this);

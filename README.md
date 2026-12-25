@@ -1,10 +1,10 @@
 # La trompette volante
 
 Jeu musical pour les élèves de trompette, sur le principe de Flappy Bird. L'élève joue **avec l'embouchure seule** :
-plus le son est aigu, plus la trompette monte. Elle passe entre des
-pistons et des pavillons placés au rythme d'une mélodie connue.
+plus le son est aigu, plus la trompette monte. Elle traverse quatre
+mondes, entre des obstacles placés au rythme d'une mélodie connue.
 
-**Version de test** (0.4, décembre 2026) : <https://yannickbuchet-ctrl.github.io/oiseau-embouchure/>
+**Version de test** (0.5, décembre 2026) : <https://yannickbuchet-ctrl.github.io/oiseau-embouchure/>
 
 ## Vous testez le jeu ?
 
@@ -19,9 +19,13 @@ conseils selon le souci rencontré et prépare un message à envoyer à la perso
 ## Déroulement
 
 1. L'élève tient une note confortable. Chaque mélodie est transposée autour d'elle.
-2. Il choisit une difficulté et une mélodie, qu'il peut écouter avec ♪.
+2. Il choisit un monde, une mélodie et une difficulté. Au départ, seule la première mélodie de Noël est ouverte, en Facile.
 3. Une mesure de décompte donne le tempo et la première note.
-4. Il obtient de 0 à 3 étoiles : 60 %, 80 % ou 95 % d'obstacles passés.
+4. Il obtient 3 étoiles sans faute, puis une de moins à chaque note ratée. Chaque faute cabosse la trompette ; à la troisième, la
+   partie s'arrête sur un gag (piston, explosion ou ballon qui se dégonfle).
+
+Une étoile ouvre la mélodie suivante, toutes les mélodies d'un monde ouvrent le monde suivant, et deux étoiles ouvrent la
+difficulté suivante de la même mélodie. Ces règles sont dans `progression`, dans `js/regles.js`.
 
 Réussir plusieurs notes à la suite fait monter un **combo**, affiché à partir de 3. Une traînée d'étoiles grandit derrière
 la trompette à 3, 8 et 15 notes. Une note ratée le remet à zéro ; une pause pour respirer ne le casse pas. Le meilleur combo
@@ -32,8 +36,8 @@ La liste est dans `RECOMPENSES`, dans `js/regles.js`.
 
 | Difficulté | Passage | Vitesse | Pause pour respirer | Vies |
 |---|---|---|---|---|
-| Facile | ± 2,6 demi-tons | 80 % | 1 s | la mélodie va jusqu'au bout |
-| Normal | ± 1,8 demi-ton | 100 % | 1 s | 5 |
+| Facile | ± 2,6 demi-tons | 80 % | 1 s | 3 |
+| Normal | ± 1,8 demi-ton | 100 % | 1 s | 3 |
 | Expert | ± 1,1 demi-ton | 110 % | 0,9 s, moins souvent | 3 |
 
 Une pause « respire » d'une seconde au plus suit chaque phrase, soit toutes les deux mesures environ. Elle est prise sur la fin
@@ -57,8 +61,9 @@ Ni bibliothèque, ni étape de construction. Pas de modules ni de `fetch` : le j
 - `js/hauteur.js` : reconnaissance de la hauteur (méthode de McLeod)
 - `js/melodies.js` : les mélodies ; la notation est expliquée en tête du fichier
 - `js/regles.js` : transposition, obstacles, collisions, étoiles
-- `js/dessin.js` : le décor de jour et ses obstacles
-- `js/mondes.js` : les décors propres à une mélodie (`monde` dans `melodies.js`) et la scène finale
+- `js/dessin.js` : dessins communs (notes, bulles, décompte)
+- `js/mondes.js` : outils communs, monde « Au clair de la lune » et scène finale ; les autres mondes sont dans `js/monde-*.js`
+- `js/gags.js` : les fins ratées
 - `js/personnages.js` : les cuivres, leurs mines et leurs accessoires
 - `js/effets.js` : étincelles, feux d'artifice, confettis
 - `js/retour.js` : aide et message des testeurs ; **y mettre à jour `VERSION` à chaque publication**, ainsi que les `?v=` d'`index.html`

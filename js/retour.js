@@ -2,7 +2,7 @@
 (function (racine) {
   'use strict';
 
-  const VERSION = '0.4 (test), 25/12/2026';
+  const VERSION = '0.5 (test), 25/12/2026';
   const SOUCIS = [
     ["La trompette ne réagit pas", "Vérifie que le navigateur a le droit d'utiliser le micro, puis rapproche l'embouchure. Dans les réglages, mets « Micro moins sensible » tout à gauche."],
     ["La trompette bouge alors que personne ne joue", 'Il y a sans doute du bruit autour. Dans les réglages, augmente « Micro moins sensible ».'],
@@ -11,7 +11,7 @@
     ["La trompette saute brusquement très haut ou très bas", 'Ça se corrige dans le jeu, pas de ton côté. Précise dans ton avis si ton son était plutôt grave ou aigu.'],
     ["Je n'ai pas le temps de respirer", 'Les pauses « respire » sont plus longues en Facile et en Normal qu\'en Expert. Dis-nous dans ton avis à quel endroit de la mélodie tu manques d\'air.'],
     ['Les passages sont trop étroits', 'Essaie en Facile. Si tu y es déjà, dis-le dans ton avis.'],
-    ['Les passages sont trop larges, trop facile', 'Essaie en Normal, puis en Expert.'],
+    ['Les passages sont trop larges, trop facile', 'Gagne 2 étoiles pour ouvrir le mode Normal, puis le mode Expert.'],
     ["L'image est saccadée ou mal affichée", 'Ferme les autres applications et essaie de tourner le téléphone. Une capture d\'écran nous aidera.'],
   ].map((s) => s.map((t) => t.replace(/ ([:»!?])/g, '\u00a0$1').replace(/« /g, '«\u00a0')));
 

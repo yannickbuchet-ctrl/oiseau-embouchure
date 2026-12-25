@@ -38,15 +38,27 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 .jauge { height: 22px; border: 2px solid var(--encre); border-radius: 11px; overflow: hidden; background: #fff; }
 #tenue { height: 100%; width: 0; background: var(--vert); }
 
-#niveaux { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
-#niveaux button { padding-inline: .3rem; }
-#niveaux [aria-pressed="true"] { background: var(--encre); color: #fff; }
-#liste { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
-#liste li { display: grid; grid-template-columns: 1fr auto; gap: .4rem; }
-#liste .jouer { display: flex; justify-content: space-between; align-items: center; gap: .6rem; text-align: left; line-height: 1.2; }
-#liste small { display: block; font-weight: 500; color: #3c5860; }
-#liste .score { white-space: nowrap; color: #8a5a00; }
-.ecouter { width: 56px; padding: 0; font-size: 1.2rem; }
+#liste, #carte { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.monde { display: block; width: 100%; padding: 0; overflow: hidden; text-align: left; border-radius: 1.1rem; }
+.monde canvas { display: block; width: 100%; aspect-ratio: 560 / 170; }
+.monde .textes { display: block; padding: .5rem .9rem .6rem; border-top: 2px solid var(--encre); line-height: 1.25; }
+.monde strong { font-size: 1.15rem; }
+.monde small, #liste small { display: block; font-weight: 500; color: #3c5860; }
+.monde:disabled { cursor: default; border-style: dashed; }
+.monde:disabled canvas { filter: grayscale(1) brightness(.8); }
+.monde:disabled .textes { background: #e3e8ea; }
+#liste li { display: grid; grid-template-columns: auto 1fr auto; gap: .5rem .7rem; align-items: center; padding: .7rem; border: 2px solid var(--encre); border-radius: 1.1rem; background: #fff; }
+#liste .numero { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 50%; background: var(--laiton); font-weight: 800; }
+#liste .nom { line-height: 1.2; }
+#liste .modes { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
+#liste .jouer { padding: .4rem .2rem; line-height: 1.25; background: #e2f3f4; }
+#liste .jouer:disabled, #liste .ferme { background: #e9edef; border-style: dashed; cursor: default; }
+#liste .jouer:disabled { color: #5b6d74; }
+#liste .score, #liste .cadenas { display: block; white-space: nowrap; }
+#liste .score { color: #8a5a00; }
+#liste .cadenas { font-size: .85rem; font-weight: 500; }
+#liste .ferme .numero { background: #c5cfd3; }
+.ecouter { width: 52px; padding: 0; font-size: 1.2rem; }
 details { display: block; }
 summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; text-decoration: underline; }
 details label { display: block; padding: .4rem 0; }

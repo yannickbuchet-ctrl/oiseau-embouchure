@@ -1,4 +1,4 @@
-// Décors propres à une mélodie (« monde » dans melodies.js), et la scène de fin de partie.
+// Outils communs aux mondes, le monde « Au clair de la lune » et la scène de fin de partie. Les autres mondes : js/monde-*.js
 // Un monde offre decor() et obstacle(). ambiance : { t, eclat (0 à 3), progres (0 à 1), sonne }
 (function (racine) {
   'use strict';
@@ -14,14 +14,32 @@
   const lueur = (ctx, x, y, r) => ctx.drawImage(halo, x - r, y - r, r * 2, r * 2);
 
   // -------------------------------------------------------------- Au clair de la lune
-  const ciel = document.createElement('canvas');
-  function cielDeNuit(l, h) {
-    if (ciel.width === Math.ceil(l) && ciel.height === Math.ceil(h)) return ciel;
-    ciel.width = Math.ceil(l); ciel.height = Math.ceil(h);
-    const c = ciel.getContext('2d'), g = c.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#141549'); g.addColorStop(0.45, '#3a2f86'); g.addColorStop(0.75, '#8a4c9c'); g.addColorStop(1, '#f08a86');
-    c.fillStyle = g; c.fillRect(0, 0, l, h);
-    return ciel;
+  const ciels = {};
+  /** Fond en dégradé, calculé une fois par taille d'écran. */
+  function fond(ctx, l, h, id, couleurs) {
+    const c = ciels[id] ||= document.createElement('canvas');
+    if (c.width !== Math.ceil(l) || c.height !== Math.ceil(h)) {
+      c.width = Math.ceil(l); c.height = Math.ceil(h);
+      const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, h);
+      for (const [p, teinte] of couleurs) g.addColorStop(p, teinte);
+      x.fillStyle = g; x.fillRect(0, 0, l, h);
+    }
+    ctx.drawImage(c, 0, 0, l, h);
+  }
+
+  /** Visage des grands compagnons du décor : il dort, puis ouvre les yeux et rit avec le combo. */
+  function mine(ctx, x, y, r, eclat, trait = '#7a4b3a', joues = '#ffb39a') {
+    ctx.strokeStyle = trait; ctx.lineWidth = Math.max(2, r * 0.05); ctx.lineCap = 'round';
+    for (const s of [-1, 1]) {
+      ctx.fillStyle = joues; ctx.beginPath(); ctx.arc(x + s * r * 0.52, y + r * 0.16, r * 0.12, 0, 7); ctx.fill();
+      ctx.fillStyle = trait; ctx.beginPath();
+      if (eclat === 0) { ctx.arc(x + s * r * 0.3, y - r * 0.12, r * 0.13, 0.2, Math.PI - 0.2); ctx.stroke(); }
+      else if (eclat === 1) { ctx.arc(x + s * r * 0.3, y - r * 0.08, r * 0.075, 0, 7); ctx.fill(); }
+      else { ctx.arc(x + s * r * 0.3, y - r * 0.02, r * 0.14, Math.PI + 0.2, -0.2); ctx.stroke(); }
+    }
+    ctx.beginPath();
+    if (eclat >= 2) { ctx.arc(x, y + r * 0.2, r * 0.24, 0, Math.PI); ctx.closePath(); ctx.fill(); }
+    else { ctx.arc(x, y + r * 0.12, r * (0.16 + 0.04 * eclat), 0.35, Math.PI - 0.35); ctx.stroke(); }
   }
 
   function lune(ctx, x, y, r, { t, eclat, sonne }) {
@@ -29,17 +47,7 @@
     ctx.fillStyle = '#fff0bd'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
     ctx.fillStyle = '#f5dc98';
     for (const [a, b, c] of [[-0.55, -0.45, 0.16], [0.6, -0.5, 0.11], [0.68, 0.3, 0.15], [-0.7, 0.25, 0.09], [0.05, -0.78, 0.09]]) { ctx.beginPath(); ctx.arc(x + a * r, y + b * r, c * r, 0, 7); ctx.fill(); }
-    ctx.strokeStyle = ctx.fillStyle = '#7a4b3a'; ctx.lineWidth = Math.max(2, r * 0.05); ctx.lineCap = 'round';
-    for (const s of [-1, 1]) {   // elle dort, puis ouvre les yeux et sourit avec le combo
-      ctx.beginPath();
-      if (eclat === 0) { ctx.arc(x + s * r * 0.3, y - r * 0.12, r * 0.13, 0.2, Math.PI - 0.2); ctx.stroke(); }
-      else if (eclat === 1) { ctx.arc(x + s * r * 0.3, y - r * 0.08, r * 0.075, 0, 7); ctx.fill(); }
-      else { ctx.arc(x + s * r * 0.3, y - r * 0.02, r * 0.14, Math.PI + 0.2, -0.2); ctx.stroke(); }
-      ctx.save(); ctx.fillStyle = '#ffb39a'; ctx.beginPath(); ctx.arc(x + s * r * 0.52, y + r * 0.16, r * 0.12, 0, 7); ctx.fill(); ctx.restore();
-    }
-    ctx.beginPath();
-    if (eclat >= 2) { ctx.arc(x, y + r * 0.2, r * 0.24, 0, Math.PI); ctx.closePath(); ctx.fill(); }
-    else { ctx.arc(x, y + r * 0.12, r * (0.16 + 0.04 * eclat), 0.35, Math.PI - 0.35); ctx.stroke(); }
+    mine(ctx, x, y, r, eclat);
     if (eclat === 0 && !sonne) {
       ctx.fillStyle = IVOIRE; ctx.textAlign = 'left';
       for (let i = 0; i < 2; i++) { const v = modulo(t * 0.35 + i / 2, 1); ctx.globalAlpha = 1 - v; ctx.font = `700 ${r * (0.2 + 0.15 * v)}px ${racine.Dessin.POLICE}`; ctx.fillText('z', x + r * (0.85 + 0.4 * v), y - r * (0.6 + 0.6 * v)); }
@@ -74,7 +82,7 @@
   }
 
   function decorNuit(ctx, l, h, avance, a) {
-    ctx.drawImage(cielDeNuit(l, h), 0, 0, l, h);
+    fond(ctx, l, h, 'lune', [[0, '#141549'], [0.45, '#3a2f86'], [0.75, '#8a4c9c'], [1, '#f08a86']]);
     ctx.fillStyle = IVOIRE;
     const nombre = Math.min(70, l / 12);
     for (let i = 0; i < nombre; i++) {
@@ -88,12 +96,16 @@
     for (let i = 0; i < 4; i++) { const w = l + 320; racine.Dessin.nuage(ctx, modulo((i * w) / 4 - avance * 0.1, w) - 160, h * (0.14 + 0.12 * ((i * 2) % 4)), 18 + 6 * (i % 3)); }
     village(ctx, l, h, avance * 0.18, 1.15, '#54388a', '#46307a', 0, 0);
     village(ctx, l, h, avance * 0.4, 0.95, '#33266b', '#241a55', a.progres, 31);
-    // Clavier de nuit : une vague de touches colorées court dessus pendant un combo
-    const touche = 34, haut = h - 38, teintes = ['#ff8fb1', '#ffd166', '#7fe3d4', '#c9b3ff'];
+    clavier(ctx, l, h, avance, a, '#e4dcff');
+  }
+
+  /** Clavier du bas de l'écran : une vague de touches colorées court dessus pendant un combo. */
+  function clavier(ctx, l, h, avance, a, blanc, teintes = ['#ff8fb1', '#ffd166', '#7fe3d4', '#c9b3ff']) {
+    const touche = 34, haut = h - 38;
     ctx.fillStyle = ENCRE; ctx.fillRect(0, haut - 3, l, 41);
     for (let i = Math.floor(avance / touche); i * touche < avance + l; i++) {
-      const x = i * touche - avance, vague = a.eclat && modulo(i - Math.floor(a.t * 7), 9 - a.eclat * 2) === 0;
-      ctx.fillStyle = vague ? teintes[modulo(i, 4)] : '#e4dcff'; ctx.fillRect(x + 1, haut, touche - 2, 38);
+      const vague = a.eclat && modulo(i - Math.floor(a.t * 7), 9 - a.eclat * 2) === 0;
+      ctx.fillStyle = vague ? teintes[modulo(i, 4)] : blanc; ctx.fillRect(i * touche - avance + 1, haut, touche - 2, 38);
     }
     ctx.fillStyle = ENCRE;
     for (let i = Math.floor(avance / touche); i * touche < avance + l + touche; i++) if (![0, 3].includes(modulo(i, 7))) ctx.fillRect(i * touche - avance - 9, haut, 18, 22);
@@ -109,8 +121,7 @@
   }
 
   // En bas : chandelles, réverbère ou livres avec une plume. En haut : cloche, lanterne ou rideau.
-  const BAS = [
-    function chandelles(ctx, x, large, y, h, etat, t) {
+  const chandelles = function (ctx, x, large, y, h, etat, t) {
       const n = Math.max(1, Math.round(large / 62)), pas = large / n, mort = etat === 'touche';
       for (let i = 0; i < n; i++) {
         const cx = x + pas * (i + 0.5), c = Math.min(34, pas * 0.62), fin = Math.min(h, y + 150);
@@ -121,8 +132,8 @@
         if (etat === 'passe') flamme(ctx, cx, y - 1, t, 11);
       }
       rebord(ctx, x, y, large, mort ? GRIS.a : '#ffe2a3');
-    },
-    function reverbere(ctx, x, large, y, h, etat) {
+  };
+  const reverbere = function (ctx, x, large, y, h, etat) {
       const cx = x + large / 2, w = Math.min(large * 0.72, 58), allume = etat === 'passe';
       ctx.fillStyle = etat === 'touche' ? GRIS.b : '#4a6fa8'; ctx.fillRect(cx - 6, y + 74, 12, h - y); ctx.strokeRect(cx - 6, y + 74, 12, h - y);
       ctx.beginPath(); ctx.roundRect(cx - 14, y + 104, 28, 10, 5); ctx.fill(); ctx.stroke();
@@ -131,9 +142,8 @@
       ctx.beginPath(); ctx.moveTo(cx - w / 2, y + 10); ctx.lineTo(cx + w / 2, y + 10); ctx.lineTo(cx + w * 0.3, y + 74); ctx.lineTo(cx - w * 0.3, y + 74); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(cx, y + 10); ctx.lineTo(cx, y + 74); ctx.stroke();
       rebord(ctx, x, y, large, etat === 'touche' ? GRIS.a : '#6f97d1');
-    },
-    function livres(ctx, x, large, y, h, etat, t, rang) {
-      const couleurs = ['#e0567a', '#3fa796', '#f2b134', '#6d6be0', '#ef8354'];
+  };
+  const livres = (couleurs) => function (ctx, x, large, y, h, etat, t, rang) {
       if (etat === 'passe') {
         ctx.save(); ctx.translate(x + large * 0.55, y); ctx.rotate(0.35 + Math.sin(t * 4) * 0.12); ctx.fillStyle = '#fff';
         ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-18, -34, 4, -66); ctx.quadraticCurveTo(20, -32, 0, 0); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(3, -52); ctx.stroke(); ctx.restore();
@@ -145,10 +155,8 @@
         ctx.fillStyle = IVOIRE; ctx.fillRect(x + large * 0.2, yy + 6, 5, e - 12); ctx.fillRect(x + large * 0.7, yy + 6, 5, e - 12);
         yy += e;
       }
-    },
-  ];
-  const HAUT = [
-    function cloche(ctx, x, large, y, etat, t) {
+  };
+  const cloche = function (ctx, x, large, y, etat, t) {
       const cx = x + large / 2, g = Math.min(large * 0.95, 96), haut = y - g * 0.95;
       ctx.strokeStyle = ENCRE; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(cx, -5); ctx.lineTo(cx, haut); ctx.stroke();
       ctx.strokeStyle = '#d9a5c8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx, -5); ctx.lineTo(cx, haut); ctx.stroke();
@@ -158,8 +166,8 @@
       ctx.fillStyle = etat === 'touche' ? GRIS.c : '#ffe2a3'; ctx.beginPath(); ctx.ellipse(-g * 0.14, g * 0.42, g * 0.05, g * 0.2, 0.15, 0, 7); ctx.fill();
       ctx.restore();
       rebord(ctx, x, y - 11, large, etat === 'touche' ? GRIS.b : '#d98e1f');
-    },
-    function lanterne(ctx, x, large, y, etat) {
+  };
+  const lanterne = function (ctx, x, large, y, etat) {
       const cx = x + large / 2, w = Math.min(large * 0.8, 74), hh = Math.min(84, w * 1.15);
       ctx.save(); ctx.setLineDash([9, 5]); ctx.lineWidth = 5; ctx.strokeStyle = '#c9b3ff'; ctx.beginPath(); ctx.moveTo(cx, -5); ctx.lineTo(cx, y - hh - 8); ctx.stroke(); ctx.restore();
       if (etat === 'passe') lueur(ctx, cx, y - hh / 2, 95);
@@ -168,38 +176,39 @@
       ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(cx, y - hh / 2 - 6, w * 0.22, hh / 2, 0, 0, 7); ctx.stroke(); ctx.lineWidth = 3;
       ctx.fillStyle = LAITON; ctx.beginPath(); ctx.roundRect(cx - w * 0.24, y - hh - 12, w * 0.48, 10, 4); ctx.fill(); ctx.stroke();
       rebord(ctx, x, y - 11, large, etat === 'touche' ? GRIS.b : LAITON);
-    },
-    function rideau(ctx, x, large, y, etat, t) {
+  };
+  const rideau = (clair, fonce) => function (ctx, x, large, y, etat, t) {
       const n = Math.max(2, Math.round(large / 26)), pas = large / n;
       for (let i = 0; i < n; i++) {
-        ctx.fillStyle = etat === 'touche' ? (i % 2 ? GRIS.a : GRIS.b) : i % 2 ? '#c9365d' : '#e4557a';
+        ctx.fillStyle = etat === 'touche' ? (i % 2 ? GRIS.a : GRIS.b) : i % 2 ? fonce : clair;
         ctx.beginPath(); ctx.roundRect(x + i * pas, -12, pas, y + 4, [0, 0, 9, 9]); ctx.fill(); ctx.stroke();
       }
       rebord(ctx, x, y - 11, large, etat === 'touche' ? GRIS.c : LAITON);
       if (etat === 'passe') lueur(ctx, x + large / 2, y - 20, 80);
-    },
-  ];
+  };
 
-  function obstacleNuit(ctx, x, large, haut, bas, h, o, t) {
+  /** Assemble les obstacles d'un monde. hauts et bas : trois formes chacun ; les notes longues prennent la forme large. */
+  const fabrique = (hauts, bas_, longHaut, longBas) => function (ctx, x, large, haut, bas, h, o, t) {
     ctx.lineWidth = 3; ctx.strokeStyle = ENCRE; ctx.lineJoin = 'round';
     const long = large > 120;
-    HAUT[long ? 2 : o.rang % 3](ctx, x, large, haut, o.etat, t);
-    ctx.lineWidth = 3; ctx.strokeStyle = ENCRE;
-    BAS[long ? 0 : (o.rang + Math.floor(o.rang / 3)) % 3](ctx, x, large, bas, h, o.etat, t, o.rang);
+    ctx.save(); (long ? longHaut : hauts[o.rang % 3])(ctx, x, large, haut, o.etat, t, o.rang); ctx.restore();
+    ctx.save(); (long ? longBas : bas_[(o.rang + Math.floor(o.rang / 3)) % 3])(ctx, x, large, bas, h, o.etat, t, o.rang); ctx.restore();
     if (o.etat === 'attente') {
       ctx.font = `800 20px ${racine.Dessin.POLICE}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.lineWidth = 6; ctx.strokeText(o.nom, x + Math.min(large / 2, 60), (haut + bas) / 2);
       ctx.fillStyle = '#fff'; ctx.fillText(o.nom, x + Math.min(large / 2, 60), (haut + bas) / 2);
     }
-  }
+  };
 
   const MONDES = {
-    jour: { decor: (ctx, l, h, avance) => racine.Dessin.decor(ctx, l, h, avance), obstacle: racine.Dessin.obstacle },
-    nuit: { decor: decorNuit, obstacle: obstacleNuit },
+    lune: {
+      decor: decorNuit,
+      obstacle: fabrique([cloche, lanterne, rideau('#e4557a', '#c9365d')], [chandelles, reverbere, livres(['#e0567a', '#3fa796', '#f2b134', '#6d6be0', '#ef8354'])], rideau('#e4557a', '#c9365d'), chandelles),
+    },
   };
 
   // -------------------------------------------------------------- Le salut final
-  function scene(ctx, l, h, t, { etoiles, tenue, resultat }) {
+  function scene(ctx, l, h, t, { etoiles, bosses = 0, tenue, resultat }) {
     ctx.fillStyle = '#5d1440'; ctx.fillRect(0, 0, l, h);
     for (let x = 0, i = 0; x < l; x += 46, i++) { ctx.fillStyle = i % 2 ? '#8f1f4f' : '#761846'; ctx.beginPath(); ctx.roundRect(x, -10, 46, h * 0.74, 14); ctx.fill(); }
     ctx.fillStyle = '#c98246'; ctx.fillRect(0, h * 0.7, l, h * 0.3); ctx.fillStyle = '#9c5b30'; ctx.fillRect(0, h * 0.7, l, 6);
@@ -209,7 +218,7 @@
     ctx.fillStyle = 'rgba(255,236,170,.35)'; ctx.beginPath(); ctx.ellipse(l / 2, cy + r * 2, r * 3.6, r * 0.5, 0, 0, 7); ctx.fill();
     for (let i = 0; i < 9; i++) { ctx.fillStyle = i % 2 ? '#e4557a' : '#c9365d'; ctx.beginPath(); ctx.ellipse((i + 0.5) * l / 9, 0, l / 17, 30, 0, 0, 7); ctx.fill(); }
     const salut = Math.max(0, Math.sin(Math.min(t, 2.4) / 2.4 * Math.PI * 2 - 0.4)) * 0.45;
-    racine.Personnages.dessiner(ctx, l / 2, cy + Math.sin(t * 3) * 4, r, { t, pente: salut, eclat: etoiles ? Math.min(3, etoiles) : 0 }, tenue);
+    racine.Personnages.dessiner(ctx, l / 2, cy + Math.sin(t * 3) * 4, r, { t, bosses, pente: salut, eclat: etoiles ? Math.min(3, etoiles) : 0 }, tenue);
     // Le public : plus il y a d'étoiles, plus il y a de monde et plus il s'agite
     const habits = ['#3f6fb5', '#d9577f', '#3fa796', '#e0963a', '#7a5bd0'], peaux = ['#f3c9a5', '#c98d62', '#8a5a3c', '#e8b48a'], pas = 66;
     const places = Math.ceil(l / pas), part = [0.3, 0.6, 0.85, 1][etoiles];
@@ -233,5 +242,6 @@
     ctx.fillStyle = 'rgba(40,8,50,.28)'; ctx.fillRect(0, h * 0.76, l, h * 0.24);
   }
 
-  racine.Mondes = { MONDES, scene };
+  const outils = { ENCRE, IVOIRE, LAITON, GRIS, modulo, sort, lueur, fond, mine, village, clavier, rebord, flamme, fabrique, chandelles, reverbere, livres, cloche, lanterne, rideau };
+  racine.Mondes = { MONDES, scene, outils };
 })(this);

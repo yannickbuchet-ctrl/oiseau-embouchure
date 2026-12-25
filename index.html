@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#8fd0dc">
 <title>La trompette volante</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='6' y='13' width='14' height='9' rx='4' fill='none' stroke='%23c07f12' stroke-width='3'/><path d='M2 13h17l11-7v14l-11-7' fill='%23f2b134' stroke='%23102a33'/><path d='M9 8v16M13 8v16M17 8v16' stroke='%23102a33' stroke-width='2'/></svg>">
-<link rel="stylesheet" href="style.css?v=0.4">
+<link rel="stylesheet" href="style.css?v=0.5">
 </head>
 <body>
 <canvas id="scene" aria-label="Le ciel musical, la trompette et les obstacles à éviter"></canvas>
@@ -39,23 +39,29 @@
     <button id="passer-reglage" hidden>Garder ma note d'avant</button>
   </section>
 
-  <section id="choix" class="ecran" hidden>
-    <h2>Choisis une mélodie</h2>
-    <div id="niveaux" role="group" aria-label="Difficulté"></div>
-    <p id="aide-niveau" class="petit"></p>
-    <ul id="liste"></ul>
+  <section id="mondes" class="ecran" hidden>
+    <h2>Choisis ton monde</h2>
+    <ul id="carte"></ul>
+    <button id="ouvrir-mondes" hidden></button>
     <button id="vers-loge-choix">Personnages et tenues</button>
     <details>
       <summary>Réglages</summary>
-      <label><input type="checkbox" id="casque"> J'ai un casque : jouer la mélodie pendant la partie</label>
+      <label><input type="checkbox" id="casque"> J'ai un casque : jouer la mélodie pendant la partie</label>
       <label>Noms des notes <select id="instrument"><option value="sib">Trompette en si♭</option><option value="do">Notes réelles, comme au piano</option></select></label>
       <label>Micro moins sensible <input type="range" id="seuil" min="0.002" max="0.05" step="0.001"></label>
-      <label>Retard des obstacles : <output id="valeur-retard"></output> <input type="range" id="retard" min="0" max="350" step="10"></label>
+      <label>Retard des obstacles : <output id="valeur-retard"></output> <input type="range" id="retard" min="0" max="350" step="10"></label>
       <p class="petit">Augmente le retard si tu joues en rythme mais que la trompette arrive trop tard.</p>
       <button id="refaire-reglage">Changer ma note de départ</button>
     </details>
-    <button class="vers-aide">Un souci ? Aide et retour de test</button>
+    <button class="vers-aide">Un souci ? Aide et retour de test</button>
     <button id="retour-accueil">Retour</button>
+  </section>
+
+  <section id="choix" class="ecran" hidden>
+    <button id="vers-mondes">‹ Tous les mondes</button>
+    <h2 id="titre-monde"></h2>
+    <p id="bilan-monde" class="petit"></p>
+    <ul id="liste"></ul>
   </section>
 
   <section id="en-pause" class="ecran" hidden>
@@ -73,6 +79,7 @@
     <p id="combo-resultat" hidden></p>
     <p id="gagne" hidden></p>
     <button id="vers-loge" hidden>Voir mes récompenses</button>
+    <button id="suivante" class="principal" hidden></button>
     <button id="rejouer" class="principal">Rejouer</button>
     <button id="autre">Changer de mélodie</button>
     <button class="vers-aide">Donner mon avis</button>
@@ -122,14 +129,18 @@
   </section>
 </main>
 
-<script src="js/hauteur.js?v=0.4"></script>
-<script src="js/melodies.js?v=0.4"></script>
-<script src="js/regles.js?v=0.4"></script>
-<script src="js/dessin.js?v=0.4"></script>
-<script src="js/personnages.js?v=0.4"></script>
-<script src="js/effets.js?v=0.4"></script>
-<script src="js/mondes.js?v=0.4"></script>
-<script src="js/retour.js?v=0.4"></script>
-<script src="js/jeu.js?v=0.4"></script>
+<script src="js/hauteur.js?v=0.5"></script>
+<script src="js/melodies.js?v=0.5"></script>
+<script src="js/regles.js?v=0.5"></script>
+<script src="js/dessin.js?v=0.5"></script>
+<script src="js/personnages.js?v=0.5"></script>
+<script src="js/effets.js?v=0.5"></script>
+<script src="js/mondes.js?v=0.5"></script>
+<script src="js/monde-noel.js?v=0.5"></script>
+<script src="js/monde-jazz.js?v=0.5"></script>
+<script src="js/monde-classique.js?v=0.5"></script>
+<script src="js/gags.js?v=0.5"></script>
+<script src="js/retour.js?v=0.5"></script>
+<script src="js/jeu.js?v=0.5"></script>
 </body>
 </html>

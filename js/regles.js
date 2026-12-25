@@ -5,10 +5,10 @@
   const DEGRES = { do: 0, 'ré': 2, mi: 4, fa: 5, sol: 7, la: 9, si: 11 };
 
   // souffle : durée d'une respiration, en secondes (1 s au plus) ; un trompettiste met 0,6 à 1 s à reprendre son souffle
-  // ouverture : demi-hauteur du passage, en demi-tons ; vies : 0 = on va toujours au bout
+  // ouverture : demi-hauteur du passage, en demi-tons ; vies : la troisième note ratée met fin à la partie
   const NIVEAUX = {
-    facile: { nom: 'Facile', ouverture: 2.6, vitesse: 0.8, souffle: 1, vies: 0 },
-    normal: { nom: 'Normal', ouverture: 1.8, vitesse: 1, souffle: 1, vies: 5 },
+    facile: { nom: 'Facile', ouverture: 2.6, vitesse: 0.8, souffle: 1, vies: 3 },
+    normal: { nom: 'Normal', ouverture: 1.8, vitesse: 1, souffle: 1, vies: 3 },
     expert: { nom: 'Expert', ouverture: 1.1, vitesse: 1.1, souffle: 0.9, enchaine: true, vies: 3 },
   };
 
@@ -40,7 +40,7 @@
       if (m[1] !== '-') {
         let demiTons = DEGRES[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
         for (const signe of m[3]) demiTons += signe === "'" ? 12 : -12;
-        notes.push({ demiTons, debut, duree });
+        notes.push({ demiTons, debut, duree, diese: m[2] === '#' });
       }
       for (let k = Math.ceil(mesure); k < mesure + duree; k++) temps.push({ debut: debut + k - mesure, rang: k });
       debut += duree;
@@ -63,9 +63,9 @@
   const reste = (n) => ((n % 12) + 12) % 12;
 
   /** Nom de la note que lit le musicien quand on entend midi. midiDo : premier degré de la gamme, si on la connaît. */
-  function nommer(midi, instrument, midiDo) {
+  function nommer(midi, instrument, midiDo, diese) {
     const { ecart } = INSTRUMENTS[instrument];
-    const dieses = midiDo !== undefined && [2, 7].includes(reste(midiDo + ecart));
+    const dieses = diese || midiDo !== undefined && [2, 7].includes(reste(midiDo + ecart));
     return (dieses ? DIESES : BEMOLS)[reste(Math.round(midi) + ecart)];
   }
 
@@ -89,10 +89,11 @@
     return notes.map((n, rang) => {
       const debut = depart(n);
       // Avant une respiration, la note est tenue jusqu'à ce qu'il reste juste le temps de respirer.
-      const largeur = n.respire && notes[rang + 1] ? Math.max(largeurMin(n.duree) * temps, depart(notes[rang + 1]) - debut - niveau.souffle)
-        : Math.min(n.duree * 0.5, 1.5) * temps;
+      // Même sans respiration, on n'attend jamais plus longtemps que cela entre deux obstacles.
+      const largeur = Math.max((n.respire ? largeurMin(n.duree) : Math.min(n.duree * 0.5, 1.5)) * temps,
+        notes[rang + 1] ? depart(notes[rang + 1]) - debut - niveau.souffle : 0);
       return {
-        rang, nom: nommer(midiDo + n.demiTons, instrument, midiDo), midi: midiDo + n.demiTons, debut, fin: debut + largeur,
+        rang, nom: nommer(midiDo + n.demiTons, instrument, midiDo, n.diese), midi: midiDo + n.demiTons, debut, fin: debut + largeur,
         ouverture: niveau.ouverture, dehors: 0, sonne: 0, etat: 'attente',
       };
     });
@@ -116,10 +117,8 @@
     return (o.etat = o.sonne >= largeur * 0.4 ? 'passe' : 'touche');
   }
 
-  function etoiles(passes, total) {
-    const part = total ? passes / total : 0;
-    return part >= 0.95 ? 3 : part >= 0.8 ? 2 : part >= 0.6 ? 1 : 0;
-  }
+  /** Trois étoiles sans faute ; chaque note ratée en coûte une, et la troisième met fin à la partie. */
+  const etoiles = (ratees) => Math.max(0, 3 - ratees);
 
   // Combo : notes réussies à la suite. Il s'affiche à partir de 3, et la traînée d'étoiles grandit à chaque palier.
   const PALIERS_COMBO = [3, 8, 15];
@@ -129,16 +128,43 @@
   // Récompenses, dans l'ordre où elles se débloquent. etoiles : total gagné, toutes mélodies et difficultés réunies.
   const RECOMPENSES = [
     { type: 'qui', cle: 'trompette', nom: 'Trompette', etoiles: 0 }, { type: 'metal', cle: 'laiton', nom: 'Laiton', etoiles: 0 },
-    { type: 'accessoire', cle: 'chapeau', nom: 'Chapeau', etoiles: 1 }, { type: 'qui', cle: 'cornet', nom: 'Cornet', etoiles: 3 },
-    { type: 'accessoire', cle: 'lunettes', nom: 'Lunettes', etoiles: 5 }, { type: 'qui', cle: 'trombone', nom: 'Trombone', etoiles: 8 },
-    { type: 'accessoire', cle: 'cape', nom: 'Cape', etoiles: 11 }, { type: 'qui', cle: 'cor', nom: "Cor d'harmonie", etoiles: 14 },
-    { type: 'metal', cle: 'argent', nom: 'Argent', etoiles: 17 }, { type: 'qui', cle: 'tuba', nom: 'Tuba', etoiles: 21 },
-    { type: 'metal', cle: 'arc', nom: 'Arc-en-ciel', etoiles: 26 }, { type: 'qui', cle: 'soubassophone', nom: 'Soubassophone', etoiles: 32 },
+    { type: 'accessoire', cle: 'chapeau', nom: 'Chapeau', etoiles: 2 }, { type: 'qui', cle: 'cornet', nom: 'Cornet', etoiles: 5 },
+    { type: 'accessoire', cle: 'lunettes', nom: 'Lunettes', etoiles: 9 }, { type: 'qui', cle: 'trombone', nom: 'Trombone', etoiles: 14 },
+    { type: 'accessoire', cle: 'cape', nom: 'Cape', etoiles: 19 }, { type: 'qui', cle: 'cor', nom: "Cor d'harmonie", etoiles: 25 },
+    { type: 'metal', cle: 'argent', nom: 'Argent', etoiles: 31 }, { type: 'qui', cle: 'tuba', nom: 'Tuba', etoiles: 38 },
+    { type: 'metal', cle: 'arc', nom: 'Arc-en-ciel', etoiles: 46 }, { type: 'qui', cle: 'soubassophone', nom: 'Soubassophone', etoiles: 55 },
   ];
   const totalEtoiles = (records) => Object.values(records).reduce((a, b) => a + b, 0);
   const gagnees = (avant, apres) => RECOMPENSES.filter((x) => x.etoiles > avant && x.etoiles <= apres);
 
-  const Regles = { NIVEAUX, INSTRUMENTS, nommer, lire, etendue, transposer, obstacles, juger, etoiles, enchainer, eclat, RECOMPENSES, totalEtoiles, gagnees };
+  // Progression. Une étoile, à n'importe quelle difficulté, ouvre la mélodie suivante ; toutes les mélodies d'un monde
+  // ouvrent le monde suivant ; deux étoiles ouvrent la difficulté suivante de la même mélodie.
+  const POUR_LA_SUITE = 1, POUR_LE_NIVEAU = 2;
+  function progression(mondes, records) {
+    const niveaux = Object.keys(NIVEAUX);
+    const etoilesDe = (m, n) => records[`${m.id}/${n}`] || 0;
+    const finie = (m) => niveaux.some((n) => etoilesDe(m, n) >= POUR_LA_SUITE);
+    const mondeOuvert = (monde) => { const i = mondes.indexOf(monde); return i <= 0 || (mondeOuvert(mondes[i - 1]) && mondes[i - 1].melodies.every(finie)); };
+    const mondeDe = (m) => mondes.find((x) => x.melodies.includes(m));
+    const melodieOuverte = (m) => { const monde = mondeDe(m), i = monde.melodies.indexOf(m); return mondeOuvert(monde) && (!i || (melodieOuverte(monde.melodies[i - 1]) && finie(monde.melodies[i - 1]))); };
+    const niveauOuvert = (m, n) => { const i = niveaux.indexOf(n); return melodieOuverte(m) && (!i || etoilesDe(m, niveaux[i - 1]) >= POUR_LE_NIVEAU); };
+    return { etoilesDe, finie, mondeOuvert, melodieOuverte, niveauOuvert };
+  }
+  /** Ce qui vient de s'ouvrir entre deux états des records, en toutes lettres. */
+  function nouveautes(mondes, avant, apres) {
+    const a = progression(mondes, avant), b = progression(mondes, apres), liste = [];
+    for (const monde of mondes) {
+      const mondeNeuf = b.mondeOuvert(monde) && !a.mondeOuvert(monde);
+      if (mondeNeuf) liste.push(`le monde « ${monde.nom} »`);
+      for (const m of monde.melodies) {
+        if (!mondeNeuf && b.melodieOuverte(m) && !a.melodieOuverte(m)) liste.push(`« ${m.titre} » (${m.detail})`);
+        for (const [cle, n] of Object.entries(NIVEAUX).slice(1)) if (b.niveauOuvert(m, cle) && !a.niveauOuvert(m, cle)) liste.push(`le mode ${n.nom}`);
+      }
+    }
+    return liste;
+  }
+
+  const Regles = { NIVEAUX, INSTRUMENTS, nommer, lire, etendue, transposer, obstacles, juger, etoiles, enchainer, eclat, RECOMPENSES, totalEtoiles, gagnees, progression, nouveautes };
   if (typeof module !== 'undefined') module.exports = Regles;
   else racine.Regles = Regles;
 })(this);

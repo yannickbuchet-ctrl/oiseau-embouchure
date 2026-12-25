@@ -29,7 +29,13 @@
     ctx.fillStyle = p.clair;
     ctx.beginPath(); ctx.moveTo(0, -c); ctx.quadraticCurveTo(l * 0.7, -c, l, -b); ctx.lineTo(l, b); ctx.quadraticCurveTo(l * 0.7, c, 0, c);
     ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = p.fonce; ctx.beginPath(); ctx.ellipse(l, 0, b * 0.25, b, 0, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = p.fonce; ctx.beginPath();
+    if (!p.bosses) ctx.ellipse(l, 0, b * 0.25, b, 0, 0, 7);
+    else for (let i = 0; i < 16; i++) {   // bord froissé
+      const a = (i * Math.PI) / 8, f = 1 - (i % 3 === 1 ? 0.14 : i % 5 === 2 ? 0.1 : 0) * p.bosses;
+      ctx.lineTo(l + Math.cos(a) * b * 0.27 * f + (i % 2 ? 0.05 * b * p.bosses : 0), Math.sin(a) * b * f);
+    }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
   }
   function pistons(p, x, y, h) {
@@ -131,7 +137,7 @@
     ctx.closePath(); ctx.fill(); ctx.stroke();
   }
 
-  function visage(ctx, r, { sonne, choc, inspire, t, eclat, lunettes }) {
+  function visage(ctx, r, { bosses, sonne, choc, inspire, t, eclat, lunettes }) {
     const trait = (f) => { ctx.beginPath(); f(); ctx.stroke(); };
     ctx.lineWidth = Math.max(2, r * 0.1);
     // Joues : gonflées quand il joue, encore plus quand il prend de l'air
@@ -151,6 +157,7 @@
       else if (inspire || cligne) trait(() => ctx.arc(x, y - e * 0.4, r * 0.19, 0.3, Math.PI - 0.3));
       else if (eclat >= 2 && !lunettes) trait(() => ctx.arc(x, y + e * 0.8, r * 0.2, Math.PI + 0.2, -0.2));
       else {
+        if (s > 0 && bosses >= 2) { ctx.fillStyle = '#7a5bb0'; ctx.beginPath(); ctx.arc(x, y + r * 0.03, r * 0.4, 0, 7); ctx.fill(); }   // œil au beurre noir
         ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, r * 0.29, 0, 7); ctx.fill(); ctx.stroke();
         ctx.fillStyle = ENCRE; ctx.beginPath(); ctx.arc(x + r * 0.08, y + r * 0.02, r * 0.15, 0, 7); ctx.fill();
         ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + r * 0.12, y - r * 0.05, r * 0.05, 0, 7); ctx.fill();
@@ -160,6 +167,28 @@
         ctx.fillStyle = '#ff8fd0'; ctx.beginPath(); ctx.moveTo(x - r * 0.2, y + r * 0.1); ctx.lineTo(x - r * 0.02, y - r * 0.16); ctx.lineTo(x + r * 0.1, y - r * 0.16); ctx.lineTo(x - r * 0.08, y + r * 0.1); ctx.fill();
       }
     }
+  }
+
+  // Une bosse de plus à chaque note ratée : creux et pansement, puis ressort et bosse sur la tête.
+  function degats(ctx, r, [vx, vy, taille], bosses, t) {
+    ctx.lineWidth = 2.5; ctx.strokeStyle = ENCRE;
+    const creux = (x, y, k, a) => {
+      ctx.save(); ctx.translate(x * r, y * r); ctx.rotate(a);
+      ctx.fillStyle = '#6b451099'; ctx.beginPath(); ctx.moveTo(-k * r, 0); ctx.lineTo(-k * r * 0.4, -k * r * 0.55); ctx.lineTo(k * r * 0.1, -k * r * 0.2); ctx.lineTo(k * r * 0.6, -k * r * 0.6); ctx.lineTo(k * r, k * r * 0.1); ctx.lineTo(k * r * 0.2, k * r * 0.5); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    };
+    const bas = vy > -0.2 ? 0.55 : 0;   // sous le visage, sans cacher la bouche
+    creux(-0.35, 0.45 + bas, 0.42, 0.3);
+    ctx.save(); ctx.translate((vx + 0.45 * taille) * r, (vy - 0.42 * taille) * r); ctx.rotate(0.5);
+    for (const a of [0, Math.PI / 2]) { ctx.save(); ctx.rotate(a); ctx.fillStyle = '#ffd9b0'; ctx.beginPath(); ctx.roundRect(-r * 0.36, -r * 0.12, r * 0.72, r * 0.24, r * 0.1); ctx.fill(); ctx.stroke(); ctx.restore(); }
+    ctx.restore();
+    if (bosses < 2) return;
+    creux(0.2, 0.62 + bas, 0.36, -0.5);
+    ctx.fillStyle = '#ff7b7b'; ctx.beginPath(); ctx.ellipse((vx - 0.4 * taille) * r, (vy - 0.5 * taille) * r, r * 0.24, r * 0.4, -0.3, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.save(); ctx.translate(-r * 0.85, -r * 0.3); ctx.rotate(-0.4 + Math.sin(t * 13) * 0.25);   // un ressort qui dépasse
+    ctx.beginPath(); for (let i = 0; i <= 9; i++) ctx.lineTo((i % 2 ? 0.2 : -0.2) * r, -i * r * 0.14); ctx.strokeStyle = ENCRE; ctx.lineWidth = 6; ctx.stroke(); ctx.strokeStyle = '#dfe7f0'; ctx.lineWidth = 2.5; ctx.stroke(); ctx.restore();
+    ctx.strokeStyle = ENCRE; ctx.lineWidth = 2.5; ctx.fillStyle = '#e8e4f0';
+    for (let i = 0; i < 3; i++) { const v = (t * 0.8 + i / 3) % 1; ctx.globalAlpha = 0.6 * (1 - v); ctx.beginPath(); ctx.arc(-r * (0.5 + v), -r * (0.7 + v * 1.2), r * (0.15 + 0.25 * v), 0, 7); ctx.fill(); }
+    ctx.globalAlpha = 1;
   }
 
   function chapeau(ctx, r) {
@@ -173,21 +202,23 @@
 
   /** etat : { pente, sonne, choc, t, inspire, eclat (0 à 3), grave (0 à 1) } ; tenue : { qui, metal, chapeau, lunettes, cape } */
   function dessiner(ctx, x, y, r, etat, tenue) {
-    const { pente = 0, sonne = false, choc = 0, t = 0, inspire = false, eclat = 0, grave = 0.3 } = etat;
+    const { pente = 0, sonne = false, choc = 0, t = 0, inspire = false, eclat = 0, grave = 0.3, bosses = 0 } = etat;
     const inst = INSTRUMENTS[tenue.qui] || INSTRUMENTS.trompette;
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(Math.max(-0.45, Math.min(0.45, pente)) + (choc > 0 ? Math.sin(t * 50) * 0.35 * choc : 0));
     const g = inspire ? 1.08 + 0.06 * Math.sin(t * 5) : 1, rebond = sonne ? 1 + 0.03 * Math.sin(t * 20) : 1;
     ctx.scale(g * rebond, g / rebond);
+    if (bosses) ctx.transform(1, 0.07 * bosses, -0.1 * bosses, 1 - 0.05 * bosses, 0, 0);   // il se tord un peu plus à chaque bosse
     ctx.lineWidth = 2.5; ctx.strokeStyle = ENCRE; ctx.lineJoin = ctx.lineCap = 'round';
     const bat = Math.sin(t * (sonne ? 20 : 8)) * 0.4;
     if (tenue.cape) cape(ctx, r, t);
     aile(ctx, -r * 0.2, -r * 0.2, r * 0.85, bat + 0.35, '#c9ebef');
-    inst.corps({ ctx, r, sonne, t, grave, clair: teinte(ctx, tenue.metal, r), fonce: METAUX[tenue.metal].fonce });
+    inst.corps({ ctx, r, bosses, sonne, t, grave, clair: teinte(ctx, tenue.metal, r), fonce: METAUX[tenue.metal].fonce });
     aile(ctx, -r * 0.5, r * 0.1, r * 0.95, bat, NACRE);
     const [vx, vy, taille] = inst.visage;
-    ctx.save(); ctx.translate(vx * r, vy * r); visage(ctx, r * taille, { sonne, choc, inspire, t, eclat, lunettes: tenue.lunettes }); ctx.restore();
+    ctx.save(); ctx.translate(vx * r, vy * r); visage(ctx, r * taille, { bosses, sonne, choc, inspire, t, eclat, lunettes: tenue.lunettes }); ctx.restore();
+    if (bosses) degats(ctx, r, inst.visage, bosses, t);
     ctx.lineWidth = 2.5;
     if (tenue.chapeau) { ctx.save(); ctx.translate(inst.chapeau[0] * r, inst.chapeau[1] * r); chapeau(ctx, r); ctx.restore(); }
     if (inspire) {   // filets d'air aspirés

@@ -37,7 +37,7 @@ test('mélodies lisibles, en mesures complètes', () => {
   for (const m of MELODIES) {
     const { notes, duree } = Regles.lire(m.notes);
     assert(notes.length > 10);
-    assert(duree > 16);
+    assert(duree >= 16);
     for (const mesure of m.notes.trim().split(/\s{2,}/))
       assert.equal(Regles.lire(mesure.replace(/\(?v\)?/g, '')).duree, m.temps, `${m.id} : mesure « ${mesure} »`);
     const { bas, haut } = Regles.etendue(notes);
@@ -75,7 +75,7 @@ test('trompette en si♭ : on lit do quand on entend si♭', () => {
   assert.equal(gamme(63, 'sib'), 'fa sol la si♭ do ré mi');
 });
 test('la mélodie reste à 3 demi-tons au plus de la note confortable', () => {
-  assert.equal(Regles.transposer(Regles.lire(MELODIES[1].notes).notes, 59.75, 'sib'), 58);   // le prof : do écrit
+  assert.equal(Regles.transposer(Regles.lire(MELODIES.find((m) => m.id === 'clair').notes).notes, 59.75, 'sib'), 58);   // le prof : do écrit
   for (const m of MELODIES) for (const i of ['sib', 'do']) for (let c = 45; c < 75; c += 0.25) {
     const { notes } = Regles.lire(m.notes), { bas, haut } = Regles.etendue(notes);
     assert(Math.abs(Regles.transposer(notes, c, i) + (bas + haut) / 2 - c) <= 3);
@@ -96,7 +96,8 @@ test('de quoi respirer : assez long, assez souvent', () => {
   }
 });
 test('étoiles', () => {
-  assert.deepEqual([1, .9, .7, .2].map((p) => Regles.etoiles(p * 100, 100)), [3, 2, 1, 0]);
+  assert.deepEqual([0, 1, 2, 3, 4].map(Regles.etoiles), [3, 2, 1, 0, 0]);
+  assert(Object.values(Regles.NIVEAUX).every((n) => n.vies === 3));
 });
 test('combo : monte à chaque note passée, retombe à zéro après une faute', () => {
   const suite = (sorts) => sorts.reduce(Regles.enchainer, 0);
@@ -107,8 +108,25 @@ test('combo : monte à chaque note passée, retombe à zéro après une faute', 
 });
 test('récompenses : tout se débloque avec les étoiles du jeu', () => {
   assert.equal(Regles.totalEtoiles({ a: 3, b: 2 }), 5);
-  assert.deepEqual(Regles.gagnees(0, 3).map((x) => x.cle), ['chapeau', 'cornet']);
+  assert.deepEqual(Regles.gagnees(0, 3).map((x) => x.cle), ['chapeau']);
   assert(Regles.RECOMPENSES.every((x, i, t) => !i || x.etoiles >= t[i - 1].etoiles));
   assert(Regles.RECOMPENSES.at(-1).etoiles <= MELODIES.length * 9);
+});
+test('progression : une seule mélodie au départ, puis tout s\'ouvre pas à pas', () => {
+  const mondes = MELODIES.LISTE_MONDES, records = {};
+  const ouvertes = () => MELODIES.filter(Regles.progression(mondes, records).melodieOuverte).length;
+  assert.equal(new Set(MELODIES.map((m) => m.id)).size, MELODIES.length);
+  assert.equal(ouvertes(), 1);
+  const p = () => Regles.progression(mondes, records), [a] = MELODIES;
+  assert.deepEqual(['facile', 'normal', 'expert'].map((n) => p().niveauOuvert(a, n)), [true, false, false]);
+  records[`${a.id}/facile`] = 1; assert(!p().niveauOuvert(a, 'normal'));
+  records[`${a.id}/facile`] = 2; assert(p().niveauOuvert(a, 'normal') && !p().niveauOuvert(a, 'expert'));
+  for (let i = 1; i < MELODIES.length; i++) {
+    assert.equal(ouvertes(), i + 1, MELODIES[i].id);
+    records[`${MELODIES[i].id}/facile`] = 1;
+  }
+  assert(mondes.every(p().mondeOuvert));
+  const avant = {}; for (const m of mondes[0].melodies.slice(0, -1)) avant[`${m.id}/facile`] = 1;
+  assert.deepEqual(Regles.nouveautes(mondes, avant, { ...avant, [`${mondes[0].melodies.at(-1).id}/facile`]: 3 }), ['le mode Normal', `le monde « ${mondes[1].nom} »`]);
 });
 console.log(`\n${reussis} tests réussis`);
