@@ -3,6 +3,7 @@
 // Écriture : le nom de la note, puis « : » et sa durée en temps (1 si rien n'est écrit).
 //   sol,  = octave du dessous     do'  = octave du dessus
 //   sib   = bémol                 fa#  = dièse                 -  = silence
+//   +     = prolonge la note d'avant (+:2 l'allonge de 2 temps)
 //   v = pause pour respirer ; (v) = pause supprimée en Expert.
 // Deux espaces séparent les mesures. Le jeu transpose chaque mélodie autour de la note confortable de l'élève.
 // Pour ajouter une mélodie, l'écrire dans son monde, à la bonne place : l'ordre décide de ce qui se débloque.
@@ -86,7 +87,7 @@
         {
           id: 'saints', titre: 'When the Saints', detail: 'traditionnel', bpm: 104, temps: 4,
           notes: `- do mi fa  sol:4 v  - do mi fa  sol:4 v  - do mi fa  sol:2 mi:2 (v)  do:2 mi:2  ré:4 v
-                  - mi mi ré  do:3 (v) do  mi:2 sol sol  fa:4 v  - - mi fa  sol:2 mi:2 (v)  do:2 ré:2  do:4`,
+                  - mi mi ré  do:3 (v) do  mi:2 sol sol  fa:4  + v - mi fa  sol:2 mi:2 (v)  do:2 ré:2  do:4`,
         },
         {
           id: 'michael', titre: 'Michael, Row the Boat Ashore', detail: 'negro spiritual', bpm: 96, temps: 4,
@@ -108,7 +109,7 @@
     {
       id: 'classique', nom: 'Le grand concert', melodies: [
         {
-          id: 'largo', titre: 'Symphonie du Nouveau Monde', detail: 'Dvořák', bpm: 72, temps: 4,
+          id: 'largo', titre: 'Symphonie du Nouveau Monde', detail: 'Dvořák', bpm: 80, temps: 4,
           notes: `mi:1.5 sol:0.5 sol:2 (v)  mi:1.5 ré:0.5 do:2 v  ré mi sol:1.5 mi:0.5  ré:4 v
                   mi:1.5 sol:0.5 sol:2 (v)  mi:1.5 ré:0.5 do:2 v  ré mi ré:1.5 do:0.5  do:4`,
         },
@@ -118,7 +119,7 @@
                   mi mi fa sol  sol fa mi ré (v)  do do ré mi  ré:1.5 do:0.5 do:2`,
         },
         {
-          id: 'berceuse', titre: 'Berceuse', detail: 'Brahms', bpm: 76, temps: 3,
+          id: 'berceuse', titre: 'Berceuse', detail: 'Brahms', bpm: 80, temps: 3,
           notes: `- - mi:0.5 mi:0.5  sol:2 (v) mi:0.5 mi:0.5  sol:2 v mi:0.5 sol:0.5  do' si:1.5 la:0.5  la sol v ré:0.5 mi:0.5
                   fa ré (v) ré:0.5 mi:0.5  fa:2 v ré:0.5 fa:0.5  si:0.5 la:0.5 sol si  do':3`,
         },

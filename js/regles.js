@@ -12,12 +12,12 @@
     expert: { nom: 'Expert', ouverture: 1.1, vitesse: 1.1, souffle: 0.9, enchaine: true, vies: 3 },
   };
 
-  const largeurMin = (duree) => Math.min(duree * 0.4, 1.5);   // en temps
+  const APRES_SOUFFLE = 0.05;   // en temps : après une pause, l'obstacle suit de tout près le début de la note
 
   /**
    * Texte d'une mélodie → { notes: [{ demiTons (0 = do), debut, duree }], respirations: [début], temps, duree },
-   * en temps. Une respiration « v » se prend sur la fin de la note ;
-   * si la note est trop courte à ce tempo, on ajoute juste assez de temps entiers ; en Expert, celles notées « (v) » sont ignorées.
+   * en temps. Chaque note garde sa durée exacte. Une respiration « v » ajoute une pause entre deux notes, la plus longue
+   * possible par demi-temps sans dépasser niveau.souffle secondes, silences écrits compris. En Expert, « (v) » est ignorée.
    */
   function lire(texte, niveau = NIVEAUX.facile, bpm = 80) {
     let debut = 0, mesure = 0;
@@ -26,18 +26,19 @@
     for (const [i, mot] of mots.entries()) {
       if (mot === 'v' || mot === '(v)') {
         if (mot === '(v)' && niveau.enchaine) continue;
-        const note = notes.at(-1);
-        note.respire = true;
+        notes.at(-1).respire = true;
         respirations.push(debut);
         let silence = 0;
         for (let k = i + 1; mots[k]?.startsWith('-'); k++) silence += Number(mots[k].split(':')[1] || 1);
-        while ((debut + silence - note.debut - largeurMin(note.duree)) * 60 / bpm < niveau.souffle - 0.02) debut++;
+        const libre = niveau.souffle * bpm / 60 - APRES_SOUFFLE - silence;
+        debut += Math.max(0, Math.floor(libre * 2 + 0.001) / 2);
         continue;
       }
-      const m = /^(-|do|ré|mi|fa|sol|la|si)(b|#)?([,']*)(?::([\d.]+))?$/.exec(mot);
+      const m = /^(-|\+|do|ré|mi|fa|sol|la|si)(b|#)?([,']*)(?::([\d.]+))?$/.exec(mot);
       if (!m) throw new Error(`Note illisible : « ${mot} »`);
       const duree = m[4] ? Number(m[4]) : 1;
-      if (m[1] !== '-') {
+      if (m[1] === '+') { if (notes.length) notes.at(-1).duree += duree; }   // prolonge la note d'avant
+      else if (m[1] !== '-') {
         let demiTons = DEGRES[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
         for (const signe of m[3]) demiTons += signe === "'" ? 12 : -12;
         notes.push({ demiTons, debut, duree, diese: m[2] === '#' });
@@ -82,21 +83,30 @@
     return choix;
   }
 
-  /** Un obstacle par note, en secondes. Il s'arrête avant la note suivante : le temps de bouger ou de respirer. */
+  /**
+   * Un obstacle par note, en secondes. de et a : durée exacte de la note, celle qui s'allume à l'écran.
+   * debut et fin : la partie jugée, un peu plus courte quand la note suivante s'enchaîne, pour laisser le temps de bouger.
+   */
   function obstacles(notes, midiDo, bpm, niveau, instrument = 'sib') {
     const temps = 60 / bpm;
-    const depart = (n) => (n.debut + Math.min(0.12 * n.duree, 0.12)) * temps;
     return notes.map((n, rang) => {
-      const debut = depart(n);
-      // Avant une respiration, la note est tenue jusqu'à ce qu'il reste juste le temps de respirer.
-      // Même sans respiration, on n'attend jamais plus longtemps que cela entre deux obstacles.
-      const largeur = Math.max((n.respire ? largeurMin(n.duree) : Math.min(n.duree * 0.5, 1.5)) * temps,
-        notes[rang + 1] ? depart(notes[rang + 1]) - debut - niveau.souffle : 0);
+      const avant = notes[rang - 1], apres = notes[rang + 1], bout = n.debut + n.duree;
+      const enchainee = avant && avant.debut + avant.duree > n.debut - 0.01, suivie = apres && apres.debut < bout + 0.01;
       return {
-        rang, nom: nommer(midiDo + n.demiTons, instrument, midiDo, n.diese), midi: midiDo + n.demiTons, debut, fin: debut + largeur,
-        ouverture: niveau.ouverture, dehors: 0, sonne: 0, etat: 'attente',
+        rang, nom: nommer(midiDo + n.demiTons, instrument, midiDo, n.diese), midi: midiDo + n.demiTons, temps: n.duree,
+        de: n.debut * temps, a: bout * temps,
+        debut: (n.debut + (enchainee ? Math.min(0.12, 0.12 * n.duree) : APRES_SOUFFLE)) * temps,
+        fin: (bout - (suivie ? Math.min(0.38, 0.38 * n.duree) : 0)) * temps,
+        ouverture: niveau.ouverture, dehors: 0, sonne: 0, etat: 'attente', eclaire: [],
       };
     });
+  }
+
+  /** Note tenue juste à l'instant t : retenu pour allumer la barre là où l'élève a vraiment joué. */
+  function eclairer(o, t) {
+    if (t < o.de || t > o.a) return;
+    const dernier = o.eclaire.at(-1);
+    if (dernier && t - dernier[1] < 0.12) dernier[1] = t; else o.eclaire.push([t, t]);
   }
 
   /**
@@ -164,7 +174,7 @@
     return liste;
   }
 
-  const Regles = { NIVEAUX, INSTRUMENTS, nommer, lire, etendue, transposer, obstacles, juger, etoiles, enchainer, eclat, RECOMPENSES, totalEtoiles, gagnees, progression, nouveautes };
+  const Regles = { NIVEAUX, INSTRUMENTS, nommer, lire, etendue, transposer, obstacles, eclairer, juger, etoiles, enchainer, eclat, RECOMPENSES, totalEtoiles, gagnees, progression, nouveautes };
   if (typeof module !== 'undefined') module.exports = Regles;
   else racine.Regles = Regles;
 })(this);

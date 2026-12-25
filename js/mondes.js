@@ -187,17 +187,12 @@
       if (etat === 'passe') lueur(ctx, x + large / 2, y - 20, 80);
   };
 
-  /** Assemble les obstacles d'un monde. hauts et bas : trois formes chacun ; les notes longues prennent la forme large. */
+  /** Assemble les obstacles d'un monde. o.etat vaut ici « passe » pendant que la note dure : l'obstacle est allumé. hauts et bas : trois formes chacun ; les notes longues prennent la forme large. */
   const fabrique = (hauts, bas_, longHaut, longBas) => function (ctx, x, large, haut, bas, h, o, t) {
     ctx.lineWidth = 3; ctx.strokeStyle = ENCRE; ctx.lineJoin = 'round';
     const long = large > 120;
     ctx.save(); (long ? longHaut : hauts[o.rang % 3])(ctx, x, large, haut, o.etat, t, o.rang); ctx.restore();
     ctx.save(); (long ? longBas : bas_[(o.rang + Math.floor(o.rang / 3)) % 3])(ctx, x, large, bas, h, o.etat, t, o.rang); ctx.restore();
-    if (o.etat === 'attente') {
-      ctx.font = `800 20px ${racine.Dessin.POLICE}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.lineWidth = 6; ctx.strokeText(o.nom, x + Math.min(large / 2, 60), (haut + bas) / 2);
-      ctx.fillStyle = '#fff'; ctx.fillText(o.nom, x + Math.min(large / 2, 60), (haut + bas) / 2);
-    }
   };
 
   const MONDES = {

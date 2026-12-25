@@ -30,6 +30,37 @@
     ctx.fillStyle = C.encre; ctx.fillText('respire', cx, y);
   }
 
+  /**
+   * La durée d'une note : une barre aussi longue que la note, découpée en temps. Elle s'allume temps par temps pendant que
+   * la note dure ; la partie dorée est celle que l'élève a vraiment tenue.
+   */
+  function duree(ctx, o, xDe, parSeconde, y, tVu) {
+    const e = 28, x0 = xDe + 2, large = (o.a - o.de) * parSeconde - 4, pas = ((o.a - o.de) * parSeconde) / o.temps, actif = tVu >= o.de && tVu < o.a;
+    const barre = () => { ctx.beginPath(); ctx.roundRect(x0, y - e / 2, large, e, 9); };
+    ctx.save();
+    if (actif) { barre(); ctx.strokeStyle = 'rgba(255,224,130,.55)'; ctx.lineWidth = 14; ctx.stroke(); }
+    barre(); ctx.fillStyle = o.etat === 'touche' ? '#77738f' : tVu >= o.a ? '#3a3560' : '#2a2352'; ctx.fill();
+    ctx.save(); ctx.clip();
+    if (actif) {   // le temps en cours
+      const k = Math.floor((tVu - o.de) * parSeconde / pas);
+      ctx.fillStyle = '#7d6bd6'; ctx.fillRect(x0 - 2 + k * pas, y - e / 2, pas, e);
+    }
+    ctx.fillStyle = '#ffcf4d';
+    for (const [a, b] of o.eclaire) ctx.fillRect(xDe + (a - o.de) * parSeconde - 1, y - e / 2, (b - a) * parSeconde + 2, e);
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(x0, y - e / 2 + 3, large, 4);
+    ctx.fillStyle = '#fff'; for (let k = 1; k < o.temps; k++) ctx.fillRect(xDe + k * pas - 1.5, y - e / 2, 3, e);
+    ctx.restore();
+    barre(); ctx.strokeStyle = actif ? '#fff' : C.nacre; ctx.lineWidth = actif ? 3.5 : 2; ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = '#17123a'; ctx.fillStyle = '#fff';
+    for (let k = 0; k < o.temps; k++) {   // le nom de la note, puis on compte les temps : do 2 3 4
+      const w = Math.min(1, o.temps - k) * pas; if (k && w < pas) continue;
+      ctx.font = `800 ${k ? 15 : Math.min(18, w * 0.42)}px ${POLICE}`;
+      const texte = k ? String(k + 1) : o.nom, x = xDe + k * pas + w / 2;
+      ctx.strokeText(texte, x, y + 1); ctx.fillText(texte, x, y + 1);
+    }
+    ctx.restore();
+  }
+
   // Traînée d'étoiles du combo, derrière la trompette. force : de 0 (rien) à 3.
   function trainee(ctx, x, y, r, force, t) {
     const nombre = force * 5;
@@ -59,5 +90,5 @@
     ctx.fillStyle = C.encre; ctx.fillText(texte, l / 2, h * 0.3);
   }
 
-  racine.Dessin = { respiration, trainee, annonce, nuage, noteDecor, POLICE };
+  racine.Dessin = { duree, respiration, trainee, annonce, nuage, noteDecor, POLICE };
 })(this);

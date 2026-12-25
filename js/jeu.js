@@ -479,7 +479,7 @@
   const HAUT_LIBRE = 60;   // place du bandeau
   const versY = (midi) => HAUT_LIBRE + ((partie.haut - midi) / (partie.haut - partie.bas)) * (hauteur - HAUT_LIBRE - 20);
   const depuisY = (y) => partie.haut - ((y - HAUT_LIBRE) / (hauteur - HAUT_LIBRE - 20)) * (partie.haut - partie.bas);
-  const parSeconde = () => Math.max(95, Math.min(largeur * 0.2, 190)) / partie.temps;
+  const parSeconde = () => Math.max(95, Math.min(largeur * 0.2, 150)) / partie.temps;
   const abscisse = () => Math.max(70, largeur * 0.22);
   const rayon = () => borner(Math.min(largeur, hauteur) * 0.03, 19, 27);
   let mondeMenu = LISTE_MONDES.some((x) => x.id === memoire.monde) ? memoire.monde : 'noel', fin = null;
@@ -511,7 +511,9 @@
     p.pente += ((-(p.midi - avant) / Math.max(dt, 0.001)) * 0.03 - p.pente) * Math.min(1, dt * 10);
     p.choc = Math.max(0, p.choc - dt * 2.5);
 
+    const tNote = t - retard, entendu = t - derniereNote < 0.12;
     for (const o of p.obstacles) {
+      if (entendu && Math.abs(p.midi - o.midi) <= o.ouverture) Regles.eclairer(o, tNote);
       const sort = Regles.juger(o, t - retard, dt, p.midi, t - derniereNote < 0.12);
       p.combo = Regles.enchainer(p.combo, sort);
       p.meilleurCombo = Math.max(p.meilleurCombo, p.combo);
@@ -543,13 +545,18 @@
     for (const o of p.obstacles) {
       const x = xTrompette + (o.debut - tVu) * vitesse, l = (o.fin - o.debut) * vitesse;
       if (x > largeur || x + l < 0) continue;
-      monde.obstacle(ctx, x, l, versY(o.midi + o.ouverture), versY(o.midi - o.ouverture), hauteur, o, t + 60);
+      monde.obstacle(ctx, x, l, versY(o.midi + o.ouverture), versY(o.midi - o.ouverture), hauteur,
+        { ...o, etat: o.etat === 'touche' ? 'touche' : tVu >= o.de && tVu < o.a ? 'passe' : 'attente' }, t + 60);
+    }
+    for (const o of p.obstacles) {
+      const x = xTrompette + (o.de - tVu) * vitesse;
+      if (x < largeur && x + (o.a - o.de) * vitesse > 0) Dessin.duree(ctx, o, x, vitesse, versY(o.midi), tVu);
     }
     let inspire = false;
     for (const debut of p.respirations) {
-      const avant = p.obstacles.findLast((o) => o.debut < debut * p.temps), apres = p.obstacles.find((o) => o.debut > debut * p.temps);
-      if (tVu > avant.fin && tVu < apres.debut) inspire = !p.sonne;
-      const x0 = xTrompette + (avant.fin - tVu) * vitesse, x1 = xTrompette + (apres.debut - tVu) * vitesse;
+      const avant = p.obstacles.findLast((o) => o.de < debut * p.temps - 0.001), apres = p.obstacles.find((o) => o.de >= debut * p.temps - 0.001);
+      if (tVu > avant.a && tVu < apres.de) inspire = !p.sonne;
+      const x0 = xTrompette + (avant.a - tVu) * vitesse, x1 = xTrompette + (apres.de - tVu) * vitesse;
       if (x1 > 0 && x0 < largeur) Dessin.respiration(ctx, x0, x1, (versY(avant.midi) + versY(apres.midi)) / 2);
     }
     Dessin.trainee(ctx, xTrompette, versY(p.midi), rayon(), eclat, t);

@@ -4,7 +4,7 @@ Jeu musical pour les élèves de trompette, sur le principe de Flappy Bird. L'é
 plus le son est aigu, plus la trompette monte. Elle traverse quatre
 mondes, entre des obstacles placés au rythme d'une mélodie connue.
 
-**Version de test** (0.5, décembre 2026) : <https://yannickbuchet-ctrl.github.io/oiseau-embouchure/>
+**Version de test** (0.6, décembre 2026) : <https://yannickbuchet-ctrl.github.io/oiseau-embouchure/>
 
 ## Vous testez le jeu ?
 
@@ -40,8 +40,11 @@ La liste est dans `RECOMPENSES`, dans `js/regles.js`.
 | Normal | ± 1,8 demi-ton | 100 % | 1 s | 3 |
 | Expert | ± 1,1 demi-ton | 110 % | 0,9 s, moins souvent | 3 |
 
-Une pause « respire » d'une seconde au plus suit chaque phrase, soit toutes les deux mesures environ. Elle est prise sur la fin
-de la note, qui se tient donc plus longtemps. Entre deux obstacles, la trompette plane
+Chaque note porte une barre de la longueur exacte de sa durée, découpée en temps (« do 2 3 4 »). Elle s'allume avec l'obstacle
+pendant que la note dure, et se remplit d'or là où l'élève la tient vraiment.
+
+Une pause « respire » d'une seconde au plus suit chaque phrase, soit toutes les deux mesures environ. Elle s'ajoute entre
+deux notes, qui gardent leur durée exacte. Entre deux obstacles, la trompette plane
 sans tomber.
 
 Les notes sont nommées pour une **trompette en si♭** : l'élève lit « do » quand on entend si♭. Un réglage affiche les notes

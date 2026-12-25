@@ -92,8 +92,21 @@ test('de quoi respirer : assez long, assez souvent', () => {
     pire = Math.max(pire, o.at(-1).fin - reprise);
     console.log(`      ${m.id} ${cle} : pause d'au moins ${courte.toFixed(1)} s, souffle de ${pire.toFixed(1)} s au plus`);
     for (let i = 1; i < o.length; i++) assert(o[i].debut - o[i - 1].fin <= 1.001, `${m.id} ${cle} : trou de ${(o[i].debut - o[i - 1].fin).toFixed(2)} s`);
-    assert(courte >= 0.8, `${m.id} ${cle} : pause de ${courte.toFixed(2)} s`);
+    assert(courte >= 0.55, `${m.id} ${cle} : pause de ${courte.toFixed(2)} s`);
   }
+});
+test('rythme : chaque note s\'allume exactement sa durée, et la partie jugée y tient', () => {
+  for (const m of MELODIES) for (const n of Object.values(Regles.NIVEAUX)) {
+    const bpm = m.bpm * n.vitesse, { notes } = Regles.lire(m.notes, n, bpm), o = Regles.obstacles(notes, 60, bpm, n);
+    o.forEach((x, i) => {
+      assert(Math.abs((x.a - x.de) * bpm / 60 - notes[i].duree) < 1e-9);
+      assert(x.debut >= x.de && x.fin <= x.a + 1e-9 && x.fin > x.debut);
+      if (o[i + 1]) assert(o[i + 1].de >= x.a - 1e-9);
+    });
+  }
+  const o = { de: 1, a: 3, eclaire: [] };
+  for (const t of [0.9, 1, 1.05, 1.1, 2, 2.05, 3.2]) Regles.eclairer(o, t);
+  assert.deepEqual(o.eclaire, [[1, 1.1], [2, 2.05]]);
 });
 test('étoiles', () => {
   assert.deepEqual([0, 1, 2, 3, 4].map(Regles.etoiles), [3, 2, 1, 0, 0]);
