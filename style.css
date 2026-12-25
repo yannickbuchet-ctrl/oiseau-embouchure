@@ -62,10 +62,6 @@ details input[type="checkbox"] { width: 1.3rem; height: 1.3rem; vertical-align: 
 #titre-partie { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 #vies { color: var(--rouge); white-space: nowrap; }
 #compte { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
-#bandeau #combo { position: absolute; top: calc(100% + .4rem); right: 0; border: 2px solid var(--encre); white-space: nowrap; transform-origin: right center; font-variant-numeric: tabular-nums; }
-#bandeau #combo.eclat-2 { background: #ffdf8f; }
-#bandeau #combo.eclat-3 { background: var(--laiton); font-size: 1.25rem; }
-#combo-resultat { font-weight: 700; }
 .rond { pointer-events: auto; flex: none; width: 48px; padding: 0; border-radius: 50%; }
 #etoiles { font-size: 3.2rem; line-height: 1; letter-spacing: .1em; color: #d99100; }
 

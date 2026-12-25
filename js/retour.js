@@ -2,7 +2,7 @@
 (function (racine) {
   'use strict';
 
-  const VERSION = '0.3 (test), 25/12/2026';
+  const VERSION = '0.2 (test), 22/12/2026';
   const SOUCIS = [
     ["La trompette ne réagit pas", "Vérifie que le navigateur a le droit d'utiliser le micro, puis rapproche l'embouchure. Dans les réglages, mets « Micro moins sensible » tout à gauche."],
     ["La trompette bouge alors que personne ne joue", 'Il y a sans doute du bruit autour. Dans les réglages, augmente « Micro moins sensible ».'],

@@ -97,11 +97,4 @@ test('de quoi respirer : assez long, assez souvent', () => {
 test('étoiles', () => {
   assert.deepEqual([1, .9, .7, .2].map((p) => Regles.etoiles(p * 100, 100)), [3, 2, 1, 0]);
 });
-test('combo : monte à chaque note passée, retombe à zéro après une faute', () => {
-  const suite = (sorts) => sorts.reduce(Regles.enchainer, 0);
-  assert.equal(suite(['passe', null, 'passe', 'passe']), 3);
-  assert.equal(suite(['passe', 'passe', 'touche']), 0);
-  assert.equal(suite(['passe', 'touche', 'passe']), 1);
-  assert.deepEqual([0, 2, 3, 7, 8, 14, 15, 50].map(Regles.eclat), [0, 0, 1, 1, 2, 2, 3, 3]);
-});
 console.log(`\n${reussis} tests réussis`);

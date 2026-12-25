@@ -169,28 +169,6 @@
     ctx.restore();
   }
 
-  // Traînée d'étoiles du combo, derrière la trompette. force : de 0 (rien) à 3.
-  function trainee(ctx, x, y, r, force, t) {
-    const nombre = force * 5;
-    ctx.save();
-    ctx.lineWidth = 1.5; ctx.strokeStyle = C.encre; ctx.lineJoin = 'round';
-    for (let i = 0; i < nombre; i++) {
-      const vie = modulo(t * 0.9 + i / nombre, 1), taille = r * (0.2 + 0.08 * force) * (1 - vie * 0.5);
-      ctx.save();
-      ctx.globalAlpha = 1 - vie;
-      ctx.translate(x - r * (1 + vie * (2 + force)), y + r * (0.5 + vie) * Math.sin(i * 2.4));
-      ctx.rotate(t * 2 + i);
-      ctx.beginPath();
-      for (let k = 0; k < 10; k++) {
-        const rayon = k % 2 ? taille * 0.45 : taille, a = (k * Math.PI) / 5;
-        ctx.lineTo(rayon * Math.sin(a), -rayon * Math.cos(a));
-      }
-      ctx.closePath(); ctx.fillStyle = i % 3 ? C.reflet : C.nacre; ctx.fill(); ctx.stroke();
-      ctx.restore();
-    }
-    ctx.restore();
-  }
-
   function annonce(ctx, l, h, texte) {
     ctx.font = `700 ${Math.min(96, h * 0.2)}px ${POLICE}`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
@@ -198,5 +176,5 @@
     ctx.fillStyle = C.encre; ctx.fillText(texte, l / 2, h * 0.3);
   }
 
-  racine.Dessin = { decor, obstacle, respiration, trompette, trainee, annonce };
+  racine.Dessin = { decor, obstacle, respiration, trompette, annonce };
 })(this);
