@@ -4,7 +4,7 @@ Jeu musical pour les élèves de trompette, sur le principe de Flappy Bird. L'é
 plus le son est aigu, plus la trompette monte. Elle traverse quatre
 mondes, entre des obstacles placés au rythme d'une mélodie connue.
 
-**Version de test** (0.6, décembre 2026) : <https://yannickbuchet-ctrl.github.io/oiseau-embouchure/>
+**Version de test** (0.7, décembre 2026) : <https://yannickbuchet-ctrl.github.io/oiseau-embouchure/>
 
 ## Vous testez le jeu ?
 
@@ -34,17 +34,21 @@ est gardé pour chaque mélodie et chaque difficulté. Il ne change pas les éto
 Les étoiles gagnées débloquent des personnages (cornet, trombone, cor, tuba, soubassophone), des couleurs et des accessoires.
 La liste est dans `RECOMPENSES`, dans `js/regles.js`.
 
-| Difficulté | Passage | Vitesse | Pause pour respirer | Vies |
+| Difficulté | Passage | Vitesse | Respirations | Vies |
 |---|---|---|---|---|
-| Facile | ± 2,6 demi-tons | 80 % | 1 s | 3 |
-| Normal | ± 1,8 demi-ton | 100 % | 1 s | 3 |
-| Expert | ± 1,1 demi-ton | 110 % | 0,9 s, moins souvent | 3 |
+| Facile | ± 2,6 demi-tons | 80 % | toutes | 3 |
+| Normal | ± 1,8 demi-ton | 100 % | toutes | 3 |
+| Expert | ± 1,1 demi-ton | 110 % | moins souvent | 3 |
 
 Chaque note porte une barre de la longueur exacte de sa durée, découpée en temps (« do 2 3 4 »). Elle s'allume avec l'obstacle
 pendant que la note dure, et se remplit d'or là où l'élève la tient vraiment.
 
-Une pause « respire » d'une seconde au plus suit chaque phrase, soit toutes les deux mesures environ. Elle s'ajoute entre
-deux notes, qui gardent leur durée exacte. Entre deux obstacles, la trompette plane
+Comme avec un vrai instrument, on respire sur la fin des notes longues : la note est coupée d'un temps (d'un demi-temps sur une
+noire), et ce temps sert à respirer. La phrase garde son nombre de temps et le tempo ne s'arrête jamais. Une respiration dure
+une seconde au plus.
+
+Le début de chaque note doit être joué, à la bonne hauteur. Sur une note longue, on peut se taire pendant le dernier temps,
+même sans respiration notée. Entre deux obstacles, la trompette plane
 sans tomber.
 
 Les notes sont nommées pour une **trompette en si♭** : l'élève lit « do » quand on entend si♭. Un réglage affiche les notes

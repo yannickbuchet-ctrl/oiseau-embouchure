@@ -283,7 +283,7 @@
 
   function preparer(m) {
     const niveau = NIVEAUX[memoire.niveau];
-    const lecture = Regles.lire(m.notes, niveau, m.bpm * niveau.vitesse);
+    const lecture = Regles.lire(m.notes, niveau);
     const midiDo = Regles.transposer(lecture.notes, memoire.confortable ?? 62, memoire.instrument);
     return { m, niveau, notes: lecture.notes, respirations: lecture.respirations, battements: lecture.temps, duree: lecture.duree, midiDo, bpm: m.bpm * niveau.vitesse };
   }
@@ -312,7 +312,7 @@
     // Première note donnée pendant le décompte, pour que l'élève sache d'où partir.
     noteGuide(audio.currentTime + 0.3, temps * 2, p.midiDo + p.notes[0].demiTons);
     for (let i = -m.temps; i < 0; i++) tic(depart + i * temps, i === -m.temps);
-    // Rien pendant les respirations : le tic reprend avec la phrase suivante, sur le bon temps.
+    // Le tic ne s'arrête jamais : on respire en mesure.
     for (const b of p.battements) tic(depart + b.debut * temps, b.rang % m.temps === 0);
     if (memoire.casque) for (const n of p.notes) noteGuide(depart + n.debut * temps, n.duree * temps, p.midiDo + n.demiTons);
 
@@ -504,7 +504,7 @@
     if (cible !== null) {
       derniereNote = t;
       p.midi += (borner(cible, p.bas - 1, p.haut + 1) - p.midi) * (1 - Math.exp(-dt / 0.035));
-    } else if (t - derniereNote > 0.3 && p.obstacles.some((o) => o.etat === 'attente' && t - retard >= o.debut && t - retard <= o.fin)) {
+    } else if (t - derniereNote > 0.3 && p.obstacles.some((o) => o.etat === 'attente' && t - retard >= o.debut && t - retard <= o.libre)) {
       p.midi = Math.max(p.bas, p.midi - 5 * dt);   // la trompette ne descend qu'au passage d'une note ; entre deux, elle plane
     }
     p.sonne = cible !== null;
@@ -557,7 +557,7 @@
       const avant = p.obstacles.findLast((o) => o.de < debut * p.temps - 0.001), apres = p.obstacles.find((o) => o.de >= debut * p.temps - 0.001);
       if (tVu > avant.a && tVu < apres.de) inspire = !p.sonne;
       const x0 = xTrompette + (avant.a - tVu) * vitesse, x1 = xTrompette + (apres.de - tVu) * vitesse;
-      if (x1 > 0 && x0 < largeur) Dessin.respiration(ctx, x0, x1, (versY(avant.midi) + versY(apres.midi)) / 2);
+      if (x1 > 0 && x0 < largeur) Dessin.respiration(ctx, x0, x1, versY(avant.midi), tVu > avant.a && tVu < apres.de);
     }
     Dessin.trainee(ctx, xTrompette, versY(p.midi), rayon(), eclat, t);
     Personnages.dessiner(ctx, xTrompette, versY(p.midi), rayon(), { pente: p.pente, sonne: p.sonne, choc: p.choc, t: t + 60, inspire, eclat, bosses: p.ratees,

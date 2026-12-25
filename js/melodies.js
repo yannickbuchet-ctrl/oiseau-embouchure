@@ -4,7 +4,8 @@
 //   sol,  = octave du dessous     do'  = octave du dessus
 //   sib   = bémol                 fa#  = dièse                 -  = silence
 //   +     = prolonge la note d'avant (+:2 l'allonge de 2 temps)
-//   v = pause pour respirer ; (v) = pause supprimée en Expert.
+//   v = respiration, prise sur la fin de la note d'avant : la mettre de préférence après une note longue.
+//   (v) = respiration supprimée en Expert.
 // Deux espaces séparent les mesures. Le jeu transpose chaque mélodie autour de la note confortable de l'élève.
 // Pour ajouter une mélodie, l'écrire dans son monde, à la bonne place : l'ordre décide de ce qui se débloque.
 (function (racine) {
@@ -15,8 +16,8 @@
       id: 'noel', nom: 'Noël', melodies: [
         {
           id: 'vent-debut', titre: 'Vive le vent', detail: 'le début', bpm: 88, temps: 4,
-          notes: `mi mi mi:2  mi mi mi:2 (v)  mi sol do:1.5 ré:0.5  mi:4 v
-                  fa fa fa:1.5 fa:0.5  fa mi mi mi:0.5 mi:0.5 (v)  mi ré ré mi  ré:2 sol:2`,
+          notes: `mi mi mi:2  mi mi mi:2 v  mi sol do:1.5 ré:0.5  mi:4 v
+                  fa fa fa:1.5 v fa:0.5  fa mi mi mi:0.5 mi:0.5  mi ré ré mi  ré:2 v sol:2`,
         },
         {
           id: 'anges', titre: 'Les anges dans nos campagnes', detail: 'le couplet', bpm: 88, temps: 4,
@@ -38,9 +39,9 @@
         {
           id: 'vent', titre: 'Vive le vent', detail: 'le refrain', bpm: 96, temps: 4,
           notes: `mi mi mi:2  mi mi mi:2 (v)  mi sol do:1.5 ré:0.5  mi:4 v
-                  fa fa fa:1.5 fa:0.5  fa mi mi mi:0.5 mi:0.5 (v)  mi ré ré mi  ré:2 sol:2 v
+                  fa fa fa:1.5 v fa:0.5  fa mi mi mi:0.5 mi:0.5  mi ré ré mi  ré:2 v sol:2 v
                   mi mi mi:2  mi mi mi:2 (v)  mi sol do:1.5 ré:0.5  mi:4 v
-                  fa fa fa:1.5 fa:0.5  fa mi mi mi:0.5 mi:0.5 (v)  sol sol fa ré  do:4`,
+                  fa fa fa:1.5 fa:0.5  fa mi v mi mi:0.5 mi:0.5  sol sol fa ré  do:4`,
         },
         {
           id: 'wish', titre: 'We Wish You a Merry Christmas', detail: 'le couplet', bpm: 92, temps: 3,
@@ -96,13 +97,13 @@
         },
         {
           id: 'moise', titre: 'Go Down Moses', detail: 'le couplet', bpm: 88, temps: 4,
-          notes: `- - - mi,  do do si, si, (v)  do do la,:2 v  - mi,:0.5 mi,:0.5 sol#, sol#,  la,:3 v mi,
-                  do do si, si, (v)  do do la,:2 v  - mi,:0.5 mi,:0.5 sol#, sol#,  la,:4`,
+          notes: `- - - mi,  do do si, si,  do do la,:2 v  - mi,:0.5 mi,:0.5 sol#, sol#,  la,:3 v mi,
+                  do do si, si,  do do la,:2 v  - mi,:0.5 mi,:0.5 sol#, sol#,  la,:4`,
         },
         {
           id: 'grace', titre: 'Amazing Grace', detail: 'gospel', bpm: 84, temps: 3,
-          notes: `- - sol,  do:2 mi:0.5 do:0.5  mi:2 ré (v)  do:2 la,  sol,:2 v sol,  do:2 mi:0.5 do:0.5  mi:2 ré (v)  sol:3 v
-                  - mi:2  sol:2 mi:0.5 do:0.5  mi:2 ré (v)  do:2 la,  sol,:2 v sol,  do:2 mi:0.5 do:0.5  mi:2 ré (v)  do:3`,
+          notes: `- - sol,  do:2 mi:0.5 do:0.5  mi:2 (v) ré  do:2 la,  sol,:2 v sol,  do:2 mi:0.5 do:0.5  mi:2 (v) ré  sol:3
+                  +:2 v mi  sol:2 mi:0.5 do:0.5  mi:2 (v) ré  do:2 la,  sol,:2 v sol,  do:2 mi:0.5 do:0.5  mi:2 (v) ré  do:3`,
         },
       ],
     },
@@ -121,7 +122,7 @@
         {
           id: 'berceuse', titre: 'Berceuse', detail: 'Brahms', bpm: 80, temps: 3,
           notes: `- - mi:0.5 mi:0.5  sol:2 (v) mi:0.5 mi:0.5  sol:2 v mi:0.5 sol:0.5  do' si:1.5 la:0.5  la sol v ré:0.5 mi:0.5
-                  fa ré (v) ré:0.5 mi:0.5  fa:2 v ré:0.5 fa:0.5  si:0.5 la:0.5 sol si  do':3`,
+                  fa ré ré:0.5 mi:0.5  fa:2 v ré:0.5 fa:0.5  si:0.5 la:0.5 sol si  do':3`,
         },
         {
           id: 'surprise', titre: 'La Surprise', detail: 'Haydn', bpm: 92, temps: 4,

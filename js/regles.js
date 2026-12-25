@@ -4,34 +4,35 @@
 
   const DEGRES = { do: 0, 'ré': 2, mi: 4, fa: 5, sol: 7, la: 9, si: 11 };
 
-  // souffle : durée d'une respiration, en secondes (1 s au plus) ; un trompettiste met 0,6 à 1 s à reprendre son souffle
   // ouverture : demi-hauteur du passage, en demi-tons ; vies : la troisième note ratée met fin à la partie
   const NIVEAUX = {
-    facile: { nom: 'Facile', ouverture: 2.6, vitesse: 0.8, souffle: 1, vies: 3 },
-    normal: { nom: 'Normal', ouverture: 1.8, vitesse: 1, souffle: 1, vies: 3 },
-    expert: { nom: 'Expert', ouverture: 1.1, vitesse: 1.1, souffle: 0.9, enchaine: true, vies: 3 },
+    facile: { nom: 'Facile', ouverture: 2.6, vitesse: 0.8, vies: 3 },
+    normal: { nom: 'Normal', ouverture: 1.8, vitesse: 1, vies: 3 },
+    expert: { nom: 'Expert', ouverture: 1.1, vitesse: 1.1, enchaine: true, vies: 3 },
   };
 
   const APRES_SOUFFLE = 0.05;   // en temps : après une pause, l'obstacle suit de tout près le début de la note
 
   /**
    * Texte d'une mélodie → { notes: [{ demiTons (0 = do), debut, duree }], respirations: [début], temps, duree },
-   * en temps. Chaque note garde sa durée exacte. Une respiration « v » ajoute une pause entre deux notes, la plus longue
-   * possible par demi-temps sans dépasser niveau.souffle secondes, silences écrits compris. En Expert, « (v) » est ignorée.
+   * en temps. La mélodie garde toujours son nombre de temps : une respiration « v » est prise
+   * sur la fin de la note qui précède (un temps sur une note longue, un demi-temps sur une noire), comme le fait un
+   * instrumentiste. Un silence écrit d'un temps suffit à respirer : la note n'est pas coupée. En Expert, « (v) » est ignorée.
    */
-  function lire(texte, niveau = NIVEAUX.facile, bpm = 80) {
+  function lire(texte, niveau = NIVEAUX.facile) {
     let debut = 0, mesure = 0;
     const notes = [], respirations = [], temps = [];
     const mots = texte.trim().split(/\s+/);
     for (const [i, mot] of mots.entries()) {
       if (mot === 'v' || mot === '(v)') {
         if (mot === '(v)' && niveau.enchaine) continue;
-        notes.at(-1).respire = true;
-        respirations.push(debut);
+        const note = notes.at(-1);
         let silence = 0;
         for (let k = i + 1; mots[k]?.startsWith('-'); k++) silence += Number(mots[k].split(':')[1] || 1);
-        const libre = niveau.souffle * bpm / 60 - APRES_SOUFFLE - silence;
-        debut += Math.max(0, Math.floor(libre * 2 + 0.001) / 2);
+        const coupe = Math.max(0, Math.min(note.duree >= 2 ? 1 : 0.5, 1 - silence));
+        note.duree -= coupe;
+        note.respire = true;
+        respirations.push(debut - coupe);
         continue;
       }
       const m = /^(-|\+|do|ré|mi|fa|sol|la|si)(b|#)?([,']*)(?::([\d.]+))?$/.exec(mot);
@@ -86,17 +87,22 @@
   /**
    * Un obstacle par note, en secondes. de et a : durée exacte de la note, celle qui s'allume à l'écran.
    * debut et fin : la partie jugée, un peu plus courte quand la note suivante s'enchaîne, pour laisser le temps de bouger.
+   * attaque : dernier moment pour faire entendre le début de la note.
+   * libre : à partir de là, se taire n'est pas une faute. Sur une note longue sans respiration notée, c'est le dernier temps.
    */
   function obstacles(notes, midiDo, bpm, niveau, instrument = 'sib') {
     const temps = 60 / bpm;
     return notes.map((n, rang) => {
       const avant = notes[rang - 1], apres = notes[rang + 1], bout = n.debut + n.duree;
       const enchainee = avant && avant.debut + avant.duree > n.debut - 0.01, suivie = apres && apres.debut < bout + 0.01;
+      const debut = (n.debut + (enchainee ? Math.min(0.12, 0.12 * n.duree) : APRES_SOUFFLE)) * temps;
+      const fin = (bout - (suivie ? Math.min(0.38, 0.38 * n.duree) : 0)) * temps;
+      const souffle = n.respire ? 0 : n.duree >= 2 ? 1 : n.duree > 1 ? 0.5 : 0;
+      const libre = Math.min(fin, (bout - souffle) * temps);
       return {
         rang, nom: nommer(midiDo + n.demiTons, instrument, midiDo, n.diese), midi: midiDo + n.demiTons, temps: n.duree,
         de: n.debut * temps, a: bout * temps,
-        debut: (n.debut + (enchainee ? Math.min(0.12, 0.12 * n.duree) : APRES_SOUFFLE)) * temps,
-        fin: (bout - (suivie ? Math.min(0.38, 0.38 * n.duree) : 0)) * temps,
+        debut, fin, libre, attaque: debut + Math.min(0.45 * temps, (libre - debut) * 0.6), attaquee: false,
         ouverture: niveau.ouverture, dehors: 0, sonne: 0, etat: 'attente', eclaire: [],
       };
     });
@@ -115,16 +121,20 @@
    */
   function juger(o, t, dt, midi, sonne) {
     if (o.etat !== 'attente' || t < o.debut) return null;
-    const largeur = o.fin - o.debut;
+    const largeur = o.libre - o.debut, juste = Math.abs(midi - o.midi) <= o.ouverture;
     if (t <= o.fin) {
-      if (Math.abs(midi - o.midi) > o.ouverture) o.dehors += dt;
+      if (t > o.libre && !sonne) return null;   // il respire
+      if (sonne && juste) o.attaquee = true;
+      // Le début de la note doit être joué, et à la bonne hauteur.
+      if (!o.attaquee && t > o.attaque) return (o.etat = 'touche');
+      if (!juste) o.dehors += dt;
       if (sonne) o.sonne += dt;
       // Petite tolérance : une attaque qui met un instant à se poser n'est pas une faute.
       if (o.dehors > Math.min(Math.max(0.14, largeur * 0.1), largeur * 0.4)) return (o.etat = 'touche');
       return null;
     }
     // Traverser en silence ne compte pas.
-    return (o.etat = o.sonne >= largeur * 0.4 ? 'passe' : 'touche');
+    return (o.etat = o.attaquee && o.sonne >= largeur * 0.4 ? 'passe' : 'touche');
   }
 
   /** Trois étoiles sans faute ; chaque note ratée en coûte une, et la troisième met fin à la partie. */

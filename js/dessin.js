@@ -20,14 +20,18 @@
     else { ctx.beginPath(); ctx.moveTo(x + 6, y - 28); ctx.quadraticCurveTo(x + 18, y - 20, x + 13, y - 9); ctx.quadraticCurveTo(x + 13, y - 18, x + 6, y - 19); ctx.fill(); }
   }
 
-  // Pause pour respirer : une bulle d'air entre deux obstacles.
-  function respiration(ctx, x0, x1, y) {
-    y += 62;   // sous la trompette, pour rester lisible
-    const cx = (x0 + x1) / 2;
-    ctx.font = `700 17px ${POLICE}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = C.nacre; ctx.strokeStyle = C.encre; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.roundRect(cx - 46, y - 18, 92, 36, 18); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = C.encre; ctx.fillText('respire', cx, y);
+  // Respiration : la fin de la note longue, laissée vide. En pointillé dans l'alignement de la barre, avec la virgule des partitions.
+  function respiration(ctx, x0, x1, y, active) {
+    const e = 28, large = x1 - x0 - 6, cx = (x0 + x1) / 2;
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(x0 + 3, y - e / 2, large, e, 9);
+    ctx.fillStyle = active ? 'rgba(255,255,255,.95)' : 'rgba(244,251,250,.72)'; ctx.fill();
+    ctx.setLineDash([6, 5]); ctx.lineWidth = active ? 3 : 2; ctx.strokeStyle = C.encre; ctx.stroke();
+    ctx.fillStyle = C.encre; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (large > 72) { ctx.font = `700 16px ${POLICE}`; ctx.fillText('respire', cx, y + 1); }
+    ctx.font = `900 40px ${POLICE}`; ctx.lineWidth = 6; ctx.setLineDash([]); ctx.strokeStyle = C.nacre; ctx.lineJoin = 'round';
+    ctx.strokeText(',', cx, y - 34); ctx.fillText(',', cx, y - 34);
+    ctx.restore();
   }
 
   /**
