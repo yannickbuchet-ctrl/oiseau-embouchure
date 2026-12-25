@@ -4,7 +4,7 @@ Jeu musical pour les élèves de trompette, sur le principe de Flappy Bird. L'é
 plus le son est aigu, plus la trompette monte. Elle passe entre des
 pistons et des pavillons placés au rythme d'une mélodie connue.
 
-**Version de test** (0.2, décembre 2026) : <https://yannickbuchet-ctrl.github.io/oiseau-embouchure/>
+**Version de test** (0.3, décembre 2026) : <https://yannickbuchet-ctrl.github.io/oiseau-embouchure/>
 
 ## Vous testez le jeu ?
 
@@ -23,6 +23,10 @@ conseils selon le souci rencontré et prépare un message à envoyer à la perso
 3. Une mesure de décompte donne le tempo et la première note.
 4. Il obtient de 0 à 3 étoiles : 60 %, 80 % ou 95 % d'obstacles passés.
 
+Réussir plusieurs notes à la suite fait monter un **combo**, affiché à partir de 3. Une traînée d'étoiles grandit derrière
+la trompette à 3, 8 et 15 notes. Une note ratée le remet à zéro ; une pause pour respirer ne le casse pas. Le meilleur combo
+est gardé pour chaque mélodie et chaque difficulté. Il ne change pas les étoiles.
+
 | Difficulté | Passage | Vitesse | Pause pour respirer | Vies |
 |---|---|---|---|---|
 | Facile | ± 2,6 demi-tons | 80 % | 2 temps | la mélodie va jusqu'au bout |
@@ -39,8 +43,8 @@ de préférence.
 Pendant la partie, seul un tic marque les temps : une mélodie sortant du haut-parleur serait reprise par le micro.
 Avec un casque, elle peut être jouée (dans les réglages). Traverser un passage en silence ne compte pas.
 
-Le son du micro est analysé dans l'appareil. Rien n'est enregistré ni envoyé. La note de départ, les réglages et les
-étoiles restent dans le navigateur.
+Le son du micro est analysé dans l'appareil. Rien n'est enregistré ni envoyé. La note de départ, les réglages, les
+étoiles et les combos restent dans le navigateur.
 
 ## Fichiers
 

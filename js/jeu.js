@@ -14,7 +14,7 @@
 
   // ---------------------------------------------------------------- Mémoire
   const CLE = 'oiseau-embouchure';
-  const memoire = { confortable: null, niveau: 'facile', casque: false, seuil: 0.006, retard: 110, instrument: 'sib', records: {} };
+  const memoire = { confortable: null, niveau: 'facile', casque: false, seuil: 0.006, retard: 110, instrument: 'sib', records: {}, combos: {} };
   try { Object.assign(memoire, JSON.parse(localStorage.getItem(CLE)) || {}); } catch { /* navigation privée */ }
   if (!NIVEAUX[memoire.niveau]) memoire.niveau = 'facile';
   if (!Regles.INSTRUMENTS[memoire.instrument]) memoire.instrument = 'sib';
@@ -183,7 +183,8 @@
       const li = document.createElement('li');
       const jouer = document.createElement('button'), ecoute = document.createElement('button');
       const nom = document.createElement('span'), detail = document.createElement('small'), score = document.createElement('span');
-      nom.textContent = m.titre; detail.textContent = m.detail; nom.append(detail);
+      const combo = memoire.combos[`${m.id}/${memoire.niveau}`] || 0;
+      nom.textContent = m.titre; detail.textContent = m.detail + (combo >= 3 ? ` · combo ${combo}` : ''); nom.append(detail);
       score.className = 'score';
       score.textContent = dessinEtoiles(memoire.records[`${m.id}/${memoire.niveau}`] || 0);
       jouer.className = 'jouer'; jouer.append(nom, score);
@@ -243,7 +244,7 @@
     partie = {
       ...p, temps, depart, obstacles: Regles.obstacles(p.notes, p.midiDo, p.bpm, p.niveau, memoire.instrument),
       bas: p.midiDo + bas - 5, haut: p.midiDo + haut + 5,
-      vies: p.niveau.vies, passes: 0, choc: 0, dernier: null,
+      vies: p.niveau.vies, passes: 0, combo: 0, meilleurCombo: 0, choc: 0, dernier: null,
       midi: p.midiDo + p.notes[0].demiTons, pente: 0, sonne: false,
     };
     doigtY = null; derniereNote = -1; recentes = []; sauts = 0; brutAvant = null;
@@ -256,6 +257,15 @@
   function majBandeau() {
     $('vies').textContent = '♥'.repeat(partie.vies);
     $('compte').textContent = `${partie.passes} / ${partie.obstacles.length}`;
+    const texte = partie.combo >= 3 ? `Combo ${partie.combo}` : '', badge = $('combo');
+    if (badge.textContent === texte) return;
+    badge.textContent = texte;
+    badge.className = `eclat-${Regles.eclat(partie.combo)}`;
+    // Petit bond à chaque note, plus grand toutes les 5 notes.
+    const bond = partie.combo % 5 === 0 ? 1.6 : 1.15;
+    if (texte && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      badge.animate([{ transform: `scale(${bond})` }, { transform: 'scale(1)' }], { duration: 350, easing: 'ease-out' });
+    }
   }
 
   function terminer(auBout) {
@@ -264,6 +274,11 @@
     const total = partie.obstacles.length, n = auBout ? Regles.etoiles(partie.passes, total) : 0;
     const cle = `${partie.m.id}/${memoire.niveau}`;
     if (n > (memoire.records[cle] || 0)) { memoire.records[cle] = n; memoriser(); }
+    const combo = partie.meilleurCombo, ancien = memoire.combos[cle] || 0, record = combo >= 3 && combo > ancien;
+    if (record) { memoire.combos[cle] = combo; memoriser(); }
+    $('combo-resultat').hidden = combo < 3;
+    $('combo-resultat').textContent = combo === total ? `Combo parfait : les ${total} notes à la suite !`
+      : `Meilleur combo : ${combo} notes à la suite.${record && ancien ? ' Nouveau record !' : ''}`;
     $('titre-resultat').textContent = !auBout ? 'Plus de vies !' : ['Continue, ça vient !', 'Bien joué !', 'Très beau vol !', 'Vol parfait !'][n];
     $('etoiles').textContent = dessinEtoiles(n);
     $('etoiles').setAttribute('aria-label', `${n} étoile${n > 1 ? 's' : ''} sur 3`);
@@ -287,7 +302,7 @@
       reglages: `${NIVEAUX[memoire.niveau].nom}, retard ${memoire.retard} ms, seuil micro ${memoire.seuil}, casque ${memoire.casque ? 'oui' : 'non'}, notes ${memoire.instrument === 'sib' ? 'en si♭' : 'réelles'}`,
       depart: memoire.confortable === null ? 'pas réglée' : `${Math.round(Hauteur.versFreq(memoire.confortable))} Hz`,
       son: audio ? `${audio.sampleRate} Hz, sortie ${ms(audio.outputLatency || audio.baseLatency)}` : 'pas démarré',
-      partie: partie ? `${partie.m.titre}, ${partie.passes} / ${partie.obstacles.length} passés, ${sauts} saut(s) d'octave` : 'aucune',
+      partie: partie ? `${partie.m.titre}, ${partie.passes} / ${partie.obstacles.length} passés, meilleur combo ${partie.meilleurCombo}, ${sauts} saut(s) d'octave` : 'aucune',
     };
   }
 
@@ -368,6 +383,8 @@
 
     for (const o of p.obstacles) {
       const sort = Regles.juger(o, t - retard, dt, p.midi, t - derniereNote < 0.12);
+      p.combo = Regles.enchainer(p.combo, sort);
+      p.meilleurCombo = Math.max(p.meilleurCombo, p.combo);
       if (sort === 'passe') p.passes++;
       if (sort === 'touche') {
         p.choc = 1;
@@ -396,6 +413,7 @@
       const x0 = xTrompette + (avant.fin - tVu) * parSeconde, x1 = xTrompette + (apres.debut - tVu) * parSeconde;
       if (x1 > 0 && x0 < largeur) Dessin.respiration(ctx, x0, x1, (versY(avant.midi) + versY(apres.midi)) / 2);
     }
+    Dessin.trainee(ctx, xTrompette, versY(p.midi), 19, Regles.eclat(p.combo), t);
     Dessin.trompette(ctx, xTrompette, versY(p.midi), 19, { pente: p.pente, sonne: p.sonne, choc: p.choc, t, inspire });
     if (t < 0) Dessin.annonce(ctx, largeur, hauteur, String(borner(Math.ceil(-t / p.temps), 1, p.m.temps)));
   }

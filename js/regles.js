@@ -110,7 +110,12 @@
     return part >= 0.95 ? 3 : part >= 0.8 ? 2 : part >= 0.6 ? 1 : 0;
   }
 
-  const Regles = { NIVEAUX, INSTRUMENTS, nommer, lire, etendue, transposer, obstacles, juger, etoiles };
+  // Combo : notes réussies à la suite. Il s'affiche à partir de 3, et la traînée d'étoiles grandit à chaque palier.
+  const PALIERS_COMBO = [3, 8, 15];
+  const enchainer = (combo, sort) => (sort === 'passe' ? combo + 1 : sort === 'touche' ? 0 : combo);
+  const eclat = (combo) => PALIERS_COMBO.filter((p) => combo >= p).length;
+
+  const Regles = { NIVEAUX, INSTRUMENTS, nommer, lire, etendue, transposer, obstacles, juger, etoiles, enchainer, eclat };
   if (typeof module !== 'undefined') module.exports = Regles;
   else racine.Regles = Regles;
 })(this);
