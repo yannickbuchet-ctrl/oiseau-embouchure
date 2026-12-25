@@ -14,10 +14,14 @@
 
   // ---------------------------------------------------------------- Mémoire
   const CLE = 'oiseau-embouchure';
-  const memoire = { confortable: null, niveau: 'facile', casque: false, seuil: 0.006, retard: 110, instrument: 'sib', records: {}, combos: {} };
+  const memoire = { confortable: null, niveau: 'facile', casque: false, seuil: 0.006, retard: 110, instrument: 'sib', records: {}, combos: {}, tenue: {}, toutOuvert: false };
   try { Object.assign(memoire, JSON.parse(localStorage.getItem(CLE)) || {}); } catch { /* navigation privée */ }
   if (!NIVEAUX[memoire.niveau]) memoire.niveau = 'facile';
   if (!Regles.INSTRUMENTS[memoire.instrument]) memoire.instrument = 'sib';
+  const ESSAI = 'essai' in document.body.dataset;   // page d'essai : on peut tout débloquer d'un coup
+  const tenue = memoire.tenue = { qui: 'trompette', metal: 'laiton', chapeau: false, lunettes: false, cape: false, ...memoire.tenue };
+  const ouvert = (x) => (ESSAI && memoire.toutOuvert) || Regles.totalEtoiles(memoire.records) >= x.etoiles;
+  for (const type of ['qui', 'metal']) if (!Regles.RECOMPENSES.some((x) => x.type === type && x.cle === tenue[type] && ouvert(x))) tenue[type] = type === 'qui' ? 'trompette' : 'laiton';
   function memoriser() { try { localStorage.setItem(CLE, JSON.stringify(memoire)); } catch { /* idem */ } }
 
   // ---------------------------------------------------------------- Son
@@ -75,6 +79,19 @@
     osc.start(quand); osc.stop(quand + duree);
   }
 
+  // Applaudissements : des claquements de bruit, plus nombreux avec les étoiles. Le micro ne sert plus à ce moment-là.
+  function applaudir(etoiles) {
+    const cadence = audio.sampleRate, duree = 2.6, son = audio.createBuffer(1, cadence * duree, cadence), d = son.getChannelData(0);
+    for (let n = 0; n < [14, 60, 150, 320][etoiles]; n++) {
+      const debut = Math.floor(Math.random() * (duree - 0.1) * cadence), long = Math.floor(cadence * 0.018), force = 0.12 + Math.random() * 0.2;
+      for (let i = 0; i < long; i++) d[debut + i] += (Math.random() * 2 - 1) * force * (1 - i / long) ** 2;
+    }
+    const source = audio.createBufferSource(), filtre = audio.createBiquadFilter(), gain = audio.createGain(), t = audio.currentTime;
+    source.buffer = son; filtre.type = 'bandpass'; filtre.frequency.value = 1500; filtre.Q.value = 0.6;
+    gain.gain.setValueAtTime(0.5, t); gain.gain.setValueAtTime(0.5, t + 1.7); gain.gain.linearRampToValueAtTime(0, t + duree);
+    source.connect(filtre).connect(gain).connect(sortie); source.start();
+  }
+
   // Tous les sons d'une écoute ou d'une partie sont programmés d'avance ; on les coupe en changeant de sortie.
   function couperSons() {
     if (!audio) return;
@@ -109,7 +126,7 @@
     document.querySelectorAll('.ecran').forEach((e) => { e.hidden = e.id !== nom; });
     $('bandeau').hidden = nom !== 'jeu';
     if (nom === 'choix') remplirChoix();
-    const premier = nom !== 'jeu' && $(nom).querySelector('.principal');
+    const premier = $(nom)?.querySelector('.principal');
     if (premier) premier.focus({ preventScroll: true });
   }
 
@@ -210,7 +227,7 @@
 
   function preparer(m) {
     const niveau = NIVEAUX[memoire.niveau];
-    const lecture = Regles.lire(m.notes, niveau);
+    const lecture = Regles.lire(m.notes, niveau, m.bpm * niveau.vitesse);
     const midiDo = Regles.transposer(lecture.notes, memoire.confortable ?? 62, memoire.instrument);
     return { m, niveau, notes: lecture.notes, respirations: lecture.respirations, battements: lecture.temps, duree: lecture.duree, midiDo, bpm: m.bpm * niveau.vitesse };
   }
@@ -231,6 +248,8 @@
     await ouvrirAudio();
     couperSons();
     ecouteEnCours = null;
+    Effets.vider();
+    mondeMenu = m.monde || 'jour';
     const p = preparer(m), temps = 60 / p.bpm;
     const { bas, haut } = Regles.etendue(p.notes);
     const depart = audio.currentTime + 0.3 + m.temps * temps;   // après une mesure de décompte
@@ -272,19 +291,26 @@
     couperSons();
     verrouEcran?.release(); verrouEcran = null;
     const total = partie.obstacles.length, n = auBout ? Regles.etoiles(partie.passes, total) : 0;
-    const cle = `${partie.m.id}/${memoire.niveau}`;
+    const cle = `${partie.m.id}/${memoire.niveau}`, avant = Regles.totalEtoiles(memoire.records);
     if (n > (memoire.records[cle] || 0)) { memoire.records[cle] = n; memoriser(); }
     const combo = partie.meilleurCombo, ancien = memoire.combos[cle] || 0, record = combo >= 3 && combo > ancien;
     if (record) { memoire.combos[cle] = combo; memoriser(); }
     $('combo-resultat').hidden = combo < 3;
     $('combo-resultat').textContent = combo === total ? `Combo parfait : les ${total} notes à la suite !`
       : `Meilleur combo : ${combo} notes à la suite.${record && ancien ? ' Nouveau record !' : ''}`;
+    const nouveau = Regles.gagnees(avant, Regles.totalEtoiles(memoire.records));
+    $('gagne').hidden = !nouveau.length;
+    $('gagne').textContent = nouveau.length ? `Débloqué : ${nouveau.map((x) => x.nom).join(', ')} !` : '';
+    $('vers-loge').hidden = !nouveau.length;
     $('titre-resultat').textContent = !auBout ? 'Plus de vies !' : ['Continue, ça vient !', 'Bien joué !', 'Très beau vol !', 'Vol parfait !'][n];
     $('etoiles').textContent = dessinEtoiles(n);
     $('etoiles').setAttribute('aria-label', `${n} étoile${n > 1 ? 's' : ''} sur 3`);
     $('detail-resultat').textContent = `${partie.passes} obstacle${partie.passes > 1 ? 's' : ''} passé${partie.passes > 1 ? 's' : ''} sur ${total}.`
       + (!auBout ? ' Essaie en Facile : la mélodie va toujours jusqu\'au bout.' : n === 0 ? ' Écoute la mélodie avec ♪ avant de recommencer.' : '');
-    montrer('resultat');
+    fin = { debut: performance.now() / 1000, etoiles: n };
+    Effets.vider();
+    applaudir(n);
+    montrer('finale');
   }
 
   // ---------------------------------------------------------------- Aide et retour des testeurs
@@ -323,10 +349,39 @@
     await audio.suspend();
   }
   $('pause').onclick = mettreEnPause;
+  toile.addEventListener('click', () => { if (ecran === 'finale' && performance.now() / 1000 - fin.debut > 0.5) montrer('resultat'); });
   $('reprendre').onclick = async () => { partie.dernier = null; montrer('jeu'); await audio.resume(); };
   $('recommencer').onclick = $('rejouer').onclick = () => lancer(partie.m);
   $('quitter').onclick = $('autre').onclick = async () => { couperSons(); await audio.resume(); montrer('choix'); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) mettreEnPause(); });
+
+  // ---------------------------------------------------------------- La loge : personnages, couleurs et accessoires
+  let ecranAvantLoge = 'choix';
+  const boutonsLoge = Regles.RECOMPENSES.map((x) => {
+    const b = document.createElement('button');
+    b.onclick = () => {
+      if (x.type === 'accessoire') tenue[x.cle] = !tenue[x.cle]; else tenue[x.type] = x.cle;
+      memoriser(); remplirLoge();
+    };
+    $(`loge-${x.type}`).append(b);
+    return b;
+  });
+  function remplirLoge() {
+    const total = Regles.totalEtoiles(memoire.records), suivant = Regles.RECOMPENSES.find((x) => !ouvert(x));
+    $('bilan').textContent = suivant ? `Tu as ${total} ★. Prochaine surprise à ${suivant.etoiles} ★.` : 'Tout est débloqué !';
+    Regles.RECOMPENSES.forEach((x, i) => {
+      const b = boutonsLoge[i], libre = ouvert(x);
+      b.disabled = !libre;
+      b.textContent = libre ? x.nom : `${x.nom} · ${x.etoiles} ★`;
+      b.setAttribute('aria-pressed', x.type === 'accessoire' ? tenue[x.cle] : tenue[x.type] === x.cle);
+    });
+    $('tout-ouvrir').hidden = !ESSAI || memoire.toutOuvert;
+  }
+  function ouvrirLoge() { ecranAvantLoge = ecran; couperSons(); ecouteEnCours = null; remplirLoge(); montrer('loge'); }
+  $('vers-loge-choix').onclick = $('vers-loge').onclick = ouvrirLoge;
+  $('fermer-loge').onclick = () => montrer(ecranAvantLoge);
+  $('tout-ouvrir').onclick = () => { memoire.toutOuvert = true; memoriser(); remplirLoge(); };
+  const apercu = $('apercu').getContext('2d');
 
   // Commande au doigt, à la souris ou au clavier
   const touches = new Set();
@@ -335,6 +390,7 @@
   for (const fin of ['pointerup', 'pointercancel']) toile.addEventListener(fin, () => { doigtY = null; });
   addEventListener('keydown', (e) => {
     if (e.key === 'Escape') mettreEnPause();
+    if (ecran === 'finale') montrer('resultat');
     if (ecran === 'jeu' && e.key.startsWith('Arrow')) { touches.add(e.key); e.preventDefault(); }
   });
   addEventListener('keyup', (e) => touches.delete(e.key));
@@ -353,6 +409,10 @@
   const HAUT_LIBRE = 60;   // place du bandeau
   const versY = (midi) => HAUT_LIBRE + ((partie.haut - midi) / (partie.haut - partie.bas)) * (hauteur - HAUT_LIBRE - 20);
   const depuisY = (y) => partie.haut - ((y - HAUT_LIBRE) / (hauteur - HAUT_LIBRE - 20)) * (partie.haut - partie.bas);
+  const parSeconde = () => Math.max(95, Math.min(largeur * 0.2, 190)) / partie.temps;
+  const abscisse = () => Math.max(70, largeur * 0.22);
+  const rayon = () => borner(Math.min(largeur, hauteur) * 0.03, 19, 27);
+  let mondeMenu = 'nuit', fin = null;
   const borner = (v, a, b) => Math.min(b, Math.max(a, v));
 
   function avancer(t, dt) {
@@ -385,9 +445,14 @@
       const sort = Regles.juger(o, t - retard, dt, p.midi, t - derniereNote < 0.12);
       p.combo = Regles.enchainer(p.combo, sort);
       p.meilleurCombo = Math.max(p.meilleurCombo, p.combo);
-      if (sort === 'passe') p.passes++;
+      if (sort === 'passe') {
+        p.passes++;
+        Effets.eclore(abscisse() + 20, versY(p.midi), Regles.eclat(p.combo));
+        if (p.combo % 5 === 0) Effets.mot(borner(abscisse() + 60, 100, largeur - 100), versY(p.midi) - 55, p.combo);
+      }
       if (sort === 'touche') {
         p.choc = 1;
+        Effets.rater(abscisse(), versY(p.midi));
         if (p.niveau.vies && --p.vies === 0) { majBandeau(); return terminer(false); }
       }
       if (sort) majBandeau();
@@ -397,24 +462,28 @@
 
   function dessinerPartie(t) {
     const p = partie;
-    const parSeconde = Math.max(95, Math.min(largeur * 0.2, 190)) / p.temps;
-    const xTrompette = Math.max(70, largeur * 0.22);
+    const vitesse = parSeconde(), xTrompette = abscisse(), monde = Mondes.MONDES[p.m.monde || 'jour'], eclat = Regles.eclat(p.combo);
     const tVu = t - (modeDoigt ? 0 : memoire.retard / 1000);
-    Dessin.decor(ctx, largeur, hauteur, t * parSeconde);
+    ctx.save();
+    if (p.choc > 0 && !Effets.calme.matches) ctx.translate(Math.sin(t * 60) * 5 * p.choc, Math.cos(t * 47) * 3 * p.choc);
+    monde.decor(ctx, largeur, hauteur, t * vitesse, { t: t + 60, eclat, progres: p.passes / p.obstacles.length, sonne: p.sonne });
+    Effets.dessiner(ctx);
     for (const o of p.obstacles) {
-      const x = xTrompette + (o.debut - tVu) * parSeconde, l = (o.fin - o.debut) * parSeconde;
+      const x = xTrompette + (o.debut - tVu) * vitesse, l = (o.fin - o.debut) * vitesse;
       if (x > largeur || x + l < 0) continue;
-      Dessin.obstacle(ctx, x, l, versY(o.midi + o.ouverture), versY(o.midi - o.ouverture), hauteur, o);
+      monde.obstacle(ctx, x, l, versY(o.midi + o.ouverture), versY(o.midi - o.ouverture), hauteur, o, t + 60);
     }
     let inspire = false;
     for (const debut of p.respirations) {
       const avant = p.obstacles.findLast((o) => o.debut < debut * p.temps), apres = p.obstacles.find((o) => o.debut > debut * p.temps);
       if (tVu > avant.fin && tVu < apres.debut) inspire = !p.sonne;
-      const x0 = xTrompette + (avant.fin - tVu) * parSeconde, x1 = xTrompette + (apres.debut - tVu) * parSeconde;
+      const x0 = xTrompette + (avant.fin - tVu) * vitesse, x1 = xTrompette + (apres.debut - tVu) * vitesse;
       if (x1 > 0 && x0 < largeur) Dessin.respiration(ctx, x0, x1, (versY(avant.midi) + versY(apres.midi)) / 2);
     }
-    Dessin.trainee(ctx, xTrompette, versY(p.midi), 19, Regles.eclat(p.combo), t);
-    Dessin.trompette(ctx, xTrompette, versY(p.midi), 19, { pente: p.pente, sonne: p.sonne, choc: p.choc, t, inspire });
+    Dessin.trainee(ctx, xTrompette, versY(p.midi), rayon(), eclat, t);
+    Personnages.dessiner(ctx, xTrompette, versY(p.midi), rayon(), { pente: p.pente, sonne: p.sonne, choc: p.choc, t: t + 60, inspire, eclat,
+      grave: borner((p.haut - p.midi) / (p.haut - p.bas), 0, 1) }, tenue);
+    ctx.restore();
     if (t < 0) Dessin.annonce(ctx, largeur, hauteur, String(borner(Math.ceil(-t / p.temps), 1, p.m.temps)));
   }
 
@@ -428,16 +497,34 @@
       const dt = partie.dernier === null ? 0 : borner(t - partie.dernier, 0, 0.1);
       partie.dernier = t;
       avancer(t, dt);
-      dessinerPartie(t);
+      if (ecran === 'jeu') {
+        Effets.animer(dt, largeur, hauteur, Regles.eclat(partie.combo));
+        Effets.avancer(dt, parSeconde());
+        dessinerPartie(t);
+      }
     } else if (ecran === 'en-pause') {
       dessinerPartie(partie.dernier ?? 0);
+    } else if (ecran === 'finale' || ecran === 'resultat') {
+      const s = maintenant / 1000 - fin.debut;
+      if (ecran === 'finale' && s > 3) montrer('resultat');
+      fin.monte = ecran === 'resultat' ? (fin.monte || 0) + dtImage * 2.5 : 0;
+      Mondes.scene(ctx, largeur, hauteur, s, { etoiles: fin.etoiles, tenue, resultat: fin.monte });
+      if (fin.etoiles && Math.random() < fin.etoiles * dtImage * 9 && !Effets.calme.matches) Effets.confetti(largeur);
+      Effets.avancer(dtImage); Effets.dessiner(ctx);
     } else {
       const s = maintenant / 1000;
-      Dessin.decor(ctx, largeur, hauteur, s * 30);
+      Mondes.MONDES[mondeMenu].decor(ctx, largeur, hauteur, s * 30, { t: s, eclat: 1, progres: 0.6 });
+      if (ecran === 'loge') {
+        const toile2 = $('apercu'), l = toile2.clientWidth * 2, h = toile2.clientHeight * 2;
+        if (toile2.width !== l) { toile2.width = l; toile2.height = h; }
+        apercu.setTransform(2, 0, 0, 2, 0, 0); apercu.clearRect(0, 0, l, h);
+        Personnages.dessiner(apercu, l / 4, h / 4 + 10 + Math.sin(s * 3) * 4, 31, { t: s, eclat: 1, sonne: s % 4 > 2.6, grave: 0.5 + 0.5 * Math.sin(s * 2) }, tenue);
+        return;
+      }
       let midi = null;
       if (ecran === 'aide' && Math.floor(s * 5) !== Math.floor((s - dtImage) * 5)) montrerEcoute();
       if (ecran === 'reglage') { midi = ecouterMicro(); suivreReglage(midi, dtImage); }
-      Dessin.trompette(ctx, largeur * 0.5, Math.max(40, hauteur * 0.09) + Math.sin(s * 2) * 8, 20, { pente: 0, sonne: midi !== null, choc: 0, t: s });
+      Personnages.dessiner(ctx, largeur * 0.5, Math.max(46, hauteur * 0.09) + Math.sin(s * 2) * 8, 22, { sonne: midi !== null, t: s, eclat: 1 }, tenue);
     }
   }
   requestAnimationFrame(image);

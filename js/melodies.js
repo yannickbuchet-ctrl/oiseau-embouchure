@@ -10,12 +10,12 @@
 
   const MELODIES = [
     {
-      id: 'clair-debut', titre: 'Au clair de la lune', detail: 'le début', bpm: 80, temps: 4,
+      id: 'clair-debut', monde: 'nuit', titre: 'Au clair de la lune', detail: 'le début', bpm: 80, temps: 4,
       notes: `do do do ré  mi:2 ré:2 v  do mi ré ré  do:4 v
               do do do ré  mi:2 ré:2 v  do mi ré ré  do:4`,
     },
     {
-      id: 'clair', titre: 'Au clair de la lune', detail: 'en entier', bpm: 80, temps: 4,
+      id: 'clair', monde: 'nuit', titre: 'Au clair de la lune', detail: 'en entier', bpm: 80, temps: 4,
       notes: `do do do ré  mi:2 ré:2 v  do mi ré ré  do:4 v
               do do do ré  mi:2 ré:2 v  do mi ré ré  do:4 v
               ré ré ré ré  la,:2 la,:2 v  ré do si, la,  sol,:4 v

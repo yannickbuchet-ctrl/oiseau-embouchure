@@ -4,26 +4,34 @@
 
   const DEGRES = { do: 0, 'ré': 2, mi: 4, fa: 5, sol: 7, la: 9, si: 11 };
 
-  // souffle : temps ajoutés à chaque respiration ; un trompettiste met 0,6 à 1 s à reprendre son souffle
+  // souffle : durée d'une respiration, en secondes (1 s au plus) ; un trompettiste met 0,6 à 1 s à reprendre son souffle
   // ouverture : demi-hauteur du passage, en demi-tons ; vies : 0 = on va toujours au bout
   const NIVEAUX = {
-    facile: { nom: 'Facile', ouverture: 2.6, vitesse: 0.8, souffle: 2, vies: 0 },
-    normal: { nom: 'Normal', ouverture: 1.8, vitesse: 1, souffle: 2, vies: 5 },
-    expert: { nom: 'Expert', ouverture: 1.1, vitesse: 1.1, souffle: 1, enchaine: true, vies: 3 },
+    facile: { nom: 'Facile', ouverture: 2.6, vitesse: 0.8, souffle: 1, vies: 0 },
+    normal: { nom: 'Normal', ouverture: 1.8, vitesse: 1, souffle: 1, vies: 5 },
+    expert: { nom: 'Expert', ouverture: 1.1, vitesse: 1.1, souffle: 0.9, enchaine: true, vies: 3 },
   };
+
+  const largeurMin = (duree) => Math.min(duree * 0.4, 1.5);   // en temps
 
   /**
    * Texte d'une mélodie → { notes: [{ demiTons (0 = do), debut, duree }], respirations: [début], temps, duree },
-   * en temps. Les respirations « v » durent niveau.souffle temps ; en Expert, celles notées « (v) » sont ignorées.
+   * en temps. Une respiration « v » se prend sur la fin de la note ;
+   * si la note est trop courte à ce tempo, on ajoute juste assez de temps entiers ; en Expert, celles notées « (v) » sont ignorées.
    */
-  function lire(texte, niveau = NIVEAUX.facile) {
+  function lire(texte, niveau = NIVEAUX.facile, bpm = 80) {
     let debut = 0, mesure = 0;
     const notes = [], respirations = [], temps = [];
-    for (const mot of texte.trim().split(/\s+/)) {
+    const mots = texte.trim().split(/\s+/);
+    for (const [i, mot] of mots.entries()) {
       if (mot === 'v' || mot === '(v)') {
         if (mot === '(v)' && niveau.enchaine) continue;
+        const note = notes.at(-1);
+        note.respire = true;
         respirations.push(debut);
-        debut += niveau.souffle;
+        let silence = 0;
+        for (let k = i + 1; mots[k]?.startsWith('-'); k++) silence += Number(mots[k].split(':')[1] || 1);
+        while ((debut + silence - note.debut - largeurMin(note.duree)) * 60 / bpm < niveau.souffle - 0.02) debut++;
         continue;
       }
       const m = /^(-|do|ré|mi|fa|sol|la|si)(b|#)?([,']*)(?::([\d.]+))?$/.exec(mot);
@@ -77,11 +85,14 @@
   /** Un obstacle par note, en secondes. Il s'arrête avant la note suivante : le temps de bouger ou de respirer. */
   function obstacles(notes, midiDo, bpm, niveau, instrument = 'sib') {
     const temps = 60 / bpm;
-    return notes.map((n) => {
-      const largeur = Math.min(n.duree * 0.5, 1.5) * temps;
-      const debut = n.debut * temps + Math.min(0.12 * n.duree, 0.12) * temps;
+    const depart = (n) => (n.debut + Math.min(0.12 * n.duree, 0.12)) * temps;
+    return notes.map((n, rang) => {
+      const debut = depart(n);
+      // Avant une respiration, la note est tenue jusqu'à ce qu'il reste juste le temps de respirer.
+      const largeur = n.respire && notes[rang + 1] ? Math.max(largeurMin(n.duree) * temps, depart(notes[rang + 1]) - debut - niveau.souffle)
+        : Math.min(n.duree * 0.5, 1.5) * temps;
       return {
-        nom: nommer(midiDo + n.demiTons, instrument, midiDo), midi: midiDo + n.demiTons, debut, fin: debut + largeur,
+        rang, nom: nommer(midiDo + n.demiTons, instrument, midiDo), midi: midiDo + n.demiTons, debut, fin: debut + largeur,
         ouverture: niveau.ouverture, dehors: 0, sonne: 0, etat: 'attente',
       };
     });
@@ -98,7 +109,7 @@
       if (Math.abs(midi - o.midi) > o.ouverture) o.dehors += dt;
       if (sonne) o.sonne += dt;
       // Petite tolérance : une attaque qui met un instant à se poser n'est pas une faute.
-      if (o.dehors > Math.min(0.14, largeur * 0.4)) return (o.etat = 'touche');
+      if (o.dehors > Math.min(Math.max(0.14, largeur * 0.1), largeur * 0.4)) return (o.etat = 'touche');
       return null;
     }
     // Traverser en silence ne compte pas.
@@ -115,7 +126,19 @@
   const enchainer = (combo, sort) => (sort === 'passe' ? combo + 1 : sort === 'touche' ? 0 : combo);
   const eclat = (combo) => PALIERS_COMBO.filter((p) => combo >= p).length;
 
-  const Regles = { NIVEAUX, INSTRUMENTS, nommer, lire, etendue, transposer, obstacles, juger, etoiles, enchainer, eclat };
+  // Récompenses, dans l'ordre où elles se débloquent. etoiles : total gagné, toutes mélodies et difficultés réunies.
+  const RECOMPENSES = [
+    { type: 'qui', cle: 'trompette', nom: 'Trompette', etoiles: 0 }, { type: 'metal', cle: 'laiton', nom: 'Laiton', etoiles: 0 },
+    { type: 'accessoire', cle: 'chapeau', nom: 'Chapeau', etoiles: 1 }, { type: 'qui', cle: 'cornet', nom: 'Cornet', etoiles: 3 },
+    { type: 'accessoire', cle: 'lunettes', nom: 'Lunettes', etoiles: 5 }, { type: 'qui', cle: 'trombone', nom: 'Trombone', etoiles: 8 },
+    { type: 'accessoire', cle: 'cape', nom: 'Cape', etoiles: 11 }, { type: 'qui', cle: 'cor', nom: "Cor d'harmonie", etoiles: 14 },
+    { type: 'metal', cle: 'argent', nom: 'Argent', etoiles: 17 }, { type: 'qui', cle: 'tuba', nom: 'Tuba', etoiles: 21 },
+    { type: 'metal', cle: 'arc', nom: 'Arc-en-ciel', etoiles: 26 }, { type: 'qui', cle: 'soubassophone', nom: 'Soubassophone', etoiles: 32 },
+  ];
+  const totalEtoiles = (records) => Object.values(records).reduce((a, b) => a + b, 0);
+  const gagnees = (avant, apres) => RECOMPENSES.filter((x) => x.etoiles > avant && x.etoiles <= apres);
+
+  const Regles = { NIVEAUX, INSTRUMENTS, nommer, lire, etendue, transposer, obstacles, juger, etoiles, enchainer, eclat, RECOMPENSES, totalEtoiles, gagnees };
   if (typeof module !== 'undefined') module.exports = Regles;
   else racine.Regles = Regles;
 })(this);

@@ -1,4 +1,4 @@
-// Dessin de la scène : portées, clavier, pistons, pavillons et trompette volante. Tout est tracé, sans image.
+// Dessin du décor de jour : portées, clavier, pistons et pavillons, et des repères communs. Tout est tracé, sans image.
 (function (racine) {
   'use strict';
 
@@ -118,57 +118,6 @@
     ctx.fillStyle = C.encre; ctx.fillText('respire', cx, y);
   }
 
-  function aile(ctx, x, y, r, battement, couleur) {
-    ctx.save(); ctx.translate(x, y); ctx.rotate(battement);
-    ctx.fillStyle = couleur;
-    ctx.beginPath(); ctx.moveTo(r * 0.3, 0);
-    ctx.quadraticCurveTo(r * 0.2, -r * 1.3, -r * 1.1, -r * 1.45);
-    ctx.quadraticCurveTo(-r * 0.75, -r * 1.1, -r * 1.05, -r * 0.95);
-    ctx.quadraticCurveTo(-r * 0.7, -r * 0.7, -r * 0.85, -r * 0.45);
-    ctx.quadraticCurveTo(-r * 0.4, -r * 0.3, -r * 0.35, 0);
-    ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
-  }
-
-  // La trompette volante : embouchure à gauche, pavillon à droite, trois pistons et deux ailes.
-  function trompette(ctx, x, y, r, { pente, sonne, choc, t, inspire }) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(Math.max(-0.45, Math.min(0.45, pente)) + (choc > 0 ? Math.sin(t * 50) * 0.35 * choc : 0));
-    const g = inspire ? 1.08 + 0.06 * Math.sin(t * 5) : 1;
-    ctx.scale(g, g);
-    const metal = choc > 0 ? '#f7a79d' : C.laiton, bat = Math.sin(t * (sonne ? 20 : 8)) * 0.4;
-    ctx.lineWidth = 2.5; ctx.strokeStyle = C.encre; ctx.lineJoin = ctx.lineCap = 'round';
-    aile(ctx, -r * 0.2, -r * 0.2, r * 0.85, bat + 0.35, C.nuage);
-    const trait = (chemin) => {
-      ctx.beginPath(); chemin(); ctx.strokeStyle = C.encre; ctx.lineWidth = r * 0.5; ctx.stroke();
-      ctx.beginPath(); chemin(); ctx.strokeStyle = metal; ctx.lineWidth = r * 0.24; ctx.stroke();
-      ctx.strokeStyle = C.encre; ctx.lineWidth = 2.5;
-    };
-    trait(() => ctx.roundRect(-r * 1.15, -r * 0.2, r * 2.1, r * 0.8, r * 0.35));
-    trait(() => { ctx.moveTo(-r * 1.8, -r * 0.2); ctx.lineTo(r * 0.9, -r * 0.2); });
-    ctx.fillStyle = C.nacre;   // embouchure
-    ctx.beginPath(); ctx.roundRect(-r * 2.15, -r * 0.5, r * 0.42, r * 0.6, r * 0.12); ctx.fill(); ctx.stroke();
-    for (let i = 0; i < 3; i++) {
-      const px = -r * 0.62 + i * r * 0.44, enfonce = sonne && Math.sin(t * 9 + i * 2) > 0.2 ? r * 0.16 : 0;
-      ctx.fillStyle = C.nacre; ctx.beginPath(); ctx.roundRect(px, -r * 0.95 + enfonce, r * 0.32, r * 0.3, r * 0.1); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = metal; ctx.beginPath(); ctx.roundRect(px, -r * 0.62, r * 0.32, r * 1.4, r * 0.08); ctx.fill(); ctx.stroke();
-    }
-    const p = r * (sonne ? 0.95 : 0.7);
-    ctx.fillStyle = metal;
-    ctx.beginPath(); ctx.moveTo(r * 0.75, -r * 0.4); ctx.quadraticCurveTo(r * 1.6, -r * 0.35, r * 2, -r * 0.15 - p);
-    ctx.lineTo(r * 2, -r * 0.15 + p); ctx.quadraticCurveTo(r * 1.6, r * 0.1, r * 0.75, r * 0.05); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = C.ombre; ctx.beginPath(); ctx.ellipse(r * 2, -r * 0.15, r * 0.2, p, 0, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(r * 0.95, -r * 0.55, r * 0.34, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = C.encre; ctx.beginPath(); ctx.arc(r * 1.06, -r * 0.52, r * 0.15, 0, 7); ctx.fill();
-    aile(ctx, -r * 0.35, r * 0.1, r, bat, C.nacre);
-    if (sonne) {
-      ctx.fillStyle = C.rouge;
-      ctx.translate(r * 2.7 + r * 0.8 * ((t * 1.7) % 1), -r * 0.3 - r * ((t * 1.7) % 1)); ctx.scale(0.5, 0.5);
-      noteDecor(ctx, 0, 0, false);
-    }
-    ctx.restore();
-  }
-
   // Traînée d'étoiles du combo, derrière la trompette. force : de 0 (rien) à 3.
   function trainee(ctx, x, y, r, force, t) {
     const nombre = force * 5;
@@ -198,5 +147,5 @@
     ctx.fillStyle = C.encre; ctx.fillText(texte, l / 2, h * 0.3);
   }
 
-  racine.Dessin = { decor, obstacle, respiration, trompette, trainee, annonce };
+  racine.Dessin = { decor, obstacle, respiration, trainee, annonce, nuage, noteDecor, POLICE };
 })(this);

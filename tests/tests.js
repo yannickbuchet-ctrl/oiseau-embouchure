@@ -83,7 +83,7 @@ test('la mélodie reste à 3 demi-tons au plus de la note confortable', () => {
 });
 test('de quoi respirer : assez long, assez souvent', () => {
   for (const m of MELODIES) for (const [cle, n] of Object.entries(Regles.NIVEAUX)) {
-    const l = Regles.lire(m.notes, n), bpm = m.bpm * n.vitesse, o = Regles.obstacles(l.notes, 60, bpm, n);
+    const l = Regles.lire(m.notes, n, m.bpm * n.vitesse), bpm = m.bpm * n.vitesse, o = Regles.obstacles(l.notes, 60, bpm, n);
     let reprise = 0, pire = 0, courte = 9;
     for (const r of l.respirations) {
       const a = o.findLast((x) => x.debut < r * 60 / bpm), b = o.find((x) => x.debut > r * 60 / bpm);
@@ -91,7 +91,8 @@ test('de quoi respirer : assez long, assez souvent', () => {
     }
     pire = Math.max(pire, o.at(-1).fin - reprise);
     console.log(`      ${m.id} ${cle} : pause d'au moins ${courte.toFixed(1)} s, souffle de ${pire.toFixed(1)} s au plus`);
-    assert(courte >= 0.85, `${m.id} ${cle} : pause de ${courte.toFixed(2)} s`);
+    for (let i = 1; i < o.length; i++) assert(o[i].debut - o[i - 1].fin <= 1.001, `${m.id} ${cle} : trou de ${(o[i].debut - o[i - 1].fin).toFixed(2)} s`);
+    assert(courte >= 0.8, `${m.id} ${cle} : pause de ${courte.toFixed(2)} s`);
   }
 });
 test('étoiles', () => {
@@ -103,5 +104,11 @@ test('combo : monte à chaque note passée, retombe à zéro après une faute', 
   assert.equal(suite(['passe', 'passe', 'touche']), 0);
   assert.equal(suite(['passe', 'touche', 'passe']), 1);
   assert.deepEqual([0, 2, 3, 7, 8, 14, 15, 50].map(Regles.eclat), [0, 0, 1, 1, 2, 2, 3, 3]);
+});
+test('récompenses : tout se débloque avec les étoiles du jeu', () => {
+  assert.equal(Regles.totalEtoiles({ a: 3, b: 2 }), 5);
+  assert.deepEqual(Regles.gagnees(0, 3).map((x) => x.cle), ['chapeau', 'cornet']);
+  assert(Regles.RECOMPENSES.every((x, i, t) => !i || x.etoiles >= t[i - 1].etoiles));
+  assert(Regles.RECOMPENSES.at(-1).etoiles <= MELODIES.length * 9);
 });
 console.log(`\n${reussis} tests réussis`);

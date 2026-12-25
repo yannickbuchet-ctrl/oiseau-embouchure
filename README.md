@@ -4,7 +4,7 @@ Jeu musical pour les élèves de trompette, sur le principe de Flappy Bird. L'é
 plus le son est aigu, plus la trompette monte. Elle passe entre des
 pistons et des pavillons placés au rythme d'une mélodie connue.
 
-**Version de test** (0.3, décembre 2026) : <https://yannickbuchet-ctrl.github.io/oiseau-embouchure/>
+**Version de test** (0.4, décembre 2026) : <https://yannickbuchet-ctrl.github.io/oiseau-embouchure/>
 
 ## Vous testez le jeu ?
 
@@ -27,13 +27,17 @@ Réussir plusieurs notes à la suite fait monter un **combo**, affiché à parti
 la trompette à 3, 8 et 15 notes. Une note ratée le remet à zéro ; une pause pour respirer ne le casse pas. Le meilleur combo
 est gardé pour chaque mélodie et chaque difficulté. Il ne change pas les étoiles.
 
+Les étoiles gagnées débloquent des personnages (cornet, trombone, cor, tuba, soubassophone), des couleurs et des accessoires.
+La liste est dans `RECOMPENSES`, dans `js/regles.js`.
+
 | Difficulté | Passage | Vitesse | Pause pour respirer | Vies |
 |---|---|---|---|---|
-| Facile | ± 2,6 demi-tons | 80 % | 2 temps | la mélodie va jusqu'au bout |
-| Normal | ± 1,8 demi-ton | 100 % | 2 temps | 5 |
-| Expert | ± 1,1 demi-ton | 110 % | 1 temps, moins souvent | 3 |
+| Facile | ± 2,6 demi-tons | 80 % | 1 s | la mélodie va jusqu'au bout |
+| Normal | ± 1,8 demi-ton | 100 % | 1 s | 5 |
+| Expert | ± 1,1 demi-ton | 110 % | 0,9 s, moins souvent | 3 |
 
-Une pause « respire » suit chaque phrase, soit toutes les deux mesures environ. Entre deux obstacles, la trompette plane
+Une pause « respire » d'une seconde au plus suit chaque phrase, soit toutes les deux mesures environ. Elle est prise sur la fin
+de la note, qui se tient donc plus longtemps. Entre deux obstacles, la trompette plane
 sans tomber.
 
 Les notes sont nommées pour une **trompette en si♭** : l'élève lit « do » quand on entend si♭. Un réglage affiche les notes
@@ -53,7 +57,10 @@ Ni bibliothèque, ni étape de construction. Pas de modules ni de `fetch` : le j
 - `js/hauteur.js` : reconnaissance de la hauteur (méthode de McLeod)
 - `js/melodies.js` : les mélodies ; la notation est expliquée en tête du fichier
 - `js/regles.js` : transposition, obstacles, collisions, étoiles
-- `js/dessin.js` : le décor, les obstacles et la trompette
+- `js/dessin.js` : le décor de jour et ses obstacles
+- `js/mondes.js` : les décors propres à une mélodie (`monde` dans `melodies.js`) et la scène finale
+- `js/personnages.js` : les cuivres, leurs mines et leurs accessoires
+- `js/effets.js` : étincelles, feux d'artifice, confettis
 - `js/retour.js` : aide et message des testeurs ; **y mettre à jour `VERSION` à chaque publication**, ainsi que les `?v=` d'`index.html`
 - `js/jeu.js` : écrans, micro, sons et animation
 - `tests/tests.js` : `node tests/tests.js`
